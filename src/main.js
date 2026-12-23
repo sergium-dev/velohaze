@@ -1,0 +1,165 @@
+import { ROUTES, makeRoute, makeCues, cueIndex, roadAt, stepSpeed, stepFlow, newFlow, clamp, mix } from './world.js';
+import { createRenderer } from './render.js';
+import { createAudio } from './audio.js';
+import { simulatedBike, bluetoothBike } from './bike.js';
+import { createRecorder } from './record.js';
+import { saveRide, listRides, loadSamples, deleteRide } from './store.js';
+import { FORMATS, fileName } from './files.js';
+import { getPlace, setPlace, addRide, nowhere } from './place.js';
+const $ = (id) => document.getElementById(id);
+const SOUNDS = { lofi: 'Lo-fi music', ambient: 'Ambient music', synthwave: 'Synthwave music', nature: 'Nature and bike only', off: 'Off' };
+const opts = new URLSearchParams(location.search); // for testing: ?ride=stage&at=40000&auto&flow=1
+
+let saved = {}; try { saved = JSON.parse(localStorage.velohaze || '{}'); } catch {}
+const save = () => { try { localStorage.velohaze = JSON.stringify({ route: route.kind, sound: $('sound').value, flat: $('flat').value, climb: $('climb').value, mass: $('mass').value }); } catch {} };
+for (const [k, r] of Object.entries(ROUTES)) {
+  const l = document.createElement('label'); l.className = 'route'; l.innerHTML = '<input type="radio" name="route"><b></b><span></span><small></small>';
+  l.children[0].value = k; l.children[1].textContent = r.name; l.children[2].textContent = r.km + ' km'; l.children[3].textContent = r.about; $('routes').append(l);
+}
+for (const id of ['sound', 'sound2']) for (const [k, v] of Object.entries(SOUNDS)) $(id).append(new Option(v, k));
+for (const k of ['flat', 'climb', 'mass']) if (saved[k]) $(k).value = saved[k];
+$('sound').value = SOUNDS[saved.sound] ? saved.sound : 'lofi';
+
+const shape = document.createElement('canvas');
+let view, audio = null, bike = null, route, cues, st, running = false, riding = false, last = 0, lock = null, cued = -1, uiAt = 0, frames = 0, rec = null, info = null;
+try { view = createRenderer($('view')); } catch (e) { $('msg').textContent = e.message; $('connect').disabled = $('connectAll').disabled = $('simulate').disabled = true; throw e; }
+
+const number = (id, lo, hi, or) => { const v = Number($(id).value); return $(id).value !== '' && Number.isFinite(v) ? clamp(v, lo, hi) : or; };
+let places; try { places = localStorage; } catch { places = { getItem: () => null, setItem() { throw new Error('blocked'); } }; }
+const known = (kind) => (opts.has('at') ? null : getPlace(places, kind, ROUTES[kind].km * 1000)); // ?at= is for testing and leaves saved places alone
+const placeOn = (kind) => ($('again').checked ? null : known(kind));
+const km = (m) => (Math.floor(m / 100) / 10).toFixed(1); // rounded down, so it never says a stage is finished early
+function showPlaces() { // the menu: how far along each route, and where to start on the chosen one
+  for (const i of document.querySelectorAll('[name=route]')) { const p = known(i.value); i.parentNode.children[3].textContent = p ? `${km(p.s)} km done in ${p.rides} ride${p.rides > 1 ? 's' : ''}` : ROUTES[i.value].about; }
+  const p = known(pickRoute()); $('where').hidden = !p; if (p) $('goOnText').textContent = `Continue from ${km(p.s)} km`;
+}
+function reset(kind) {
+  route = !route || route.kind !== kind ? makeRoute(kind) : route; view.setRoute(route);
+  const flat = number('flat', 1, 20, 4); cues = makeCues(route, { flat, climb: Math.max(flat + 1, number('climb', 2, 24, 8)), max: bike ? bike.max : 11 });
+  const from = placeOn(kind);
+  st = { s: opts.has('at') ? clamp(Number(opts.get('at')) || 0, 0, route.length - 50) : from ? from.s : 0, before: from || nowhere(), v: 0, u: 1.1, lean: 0, crank: 0, time: 0, light: 0, flow: 0.15, cues, cueI: 0, f: newFlow(), ride: 0, joules: 0, up: 0, down: 0, start: 0, power: 0 };
+  st.start = st.s; st.cueI = cueIndex(cues, st.s); st.f.cue = st.cueI; cued = -1; if (opts.has('flow')) st.f.flow = Number(opts.get('flow')); drawProfile();
+}
+const pickRoute = () => document.querySelector('[name=route]:checked').value;
+const first = ROUTES[opts.get('ride')] ? opts.get('ride') : ROUTES[saved.route] ? saved.route : 'first'; document.querySelector(`[value=${first}]`).checked = true; reset(first);
+showPlaces(); $('routes').onchange = () => { $('goOn').checked = true; showPlaces(); reset(pickRoute()); }; $('where').onchange = () => reset(pickRoute());
+
+function step(dt) {
+  st.time += dt; st.level = bike ? bike.level : null; const road = roadAt(route, st.s);
+  st.light = st.s / route.length;
+  if (running) {
+    if (opts.has('auto') && bike.simulated && cues[st.cueI].level !== bike.level && st.f.since > 2.5) bike.level = cues[st.cueI].level;
+    bike.tick(dt); const surface = cues[st.cueI].surface, y0 = road.y, s0 = st.s;
+    st.v = stepSpeed(st.v, bike.power, road.grade, number('mass', 30, 200, 75) + 10, dt, surface);
+    st.s = Math.min(route.length, st.s + st.v * dt); st.cueI = cueIndex(cues, st.s);
+    const moving = st.v > 0.3 || bike.cadence > 5, rise = roadAt(route, st.s).y - y0; if (moving) { st.ride += dt; st.joules += bike.power * dt; } st.up += Math.max(0, rise); st.down += Math.max(0, -rise);
+    stepFlow(st.f, { level: bike.level, target: cues[st.cueI].level, cue: st.cueI, speed: st.v, pedalling: bike.cadence > 15 }, st.s - s0, dt);
+    rec.tick(dt, moving); // standing still pauses the recording
+    if (st.s >= route.length) { st.over = true; if (!opts.has('at')) setPlace(places, route.kind, null); finish(); }
+  }
+  st.flow += (st.f.flow - st.flow) * Math.min(1, dt * 0.8); st.power += ((bike ? bike.power : 0) - st.power) * Math.min(1, dt * 1.5);
+  st.crank = (st.crank + (running ? bike.cadence : 0) * 2 * Math.PI / 60 * dt) % (Math.PI * 200);
+  const bend = (roadAt(route, st.s + 12).heading - road.heading) / 12; st.lean += (clamp(Math.atan(bend * st.v * st.v / 9.81), -0.5, 0.5) - st.lean) * Math.min(1, dt * 2.5);
+  st.u = 1.1 + Math.sin(st.s * 0.021) * 0.25;
+  if (audio && running) audio.update(st.flow, bike.cadence, st.v, cues[st.cueI].surface === 'gravel');
+}
+
+const put = (id, v) => { if ($(id).textContent !== v) $(id).textContent = v; };
+const clock = (t) => { const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = String(Math.floor(t) % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`; };
+function hud() {
+  const g = roadAt(route, st.s).grade, now = cues[st.cueI], nx = cues[st.cueI + 1], want = now.level, lv = bike.level;
+  put('speed', String(Math.round(st.v * 3.6))); put('power', String(Math.round(st.power))); put('cad', String(Math.round(bike.cadence)));
+  put('grade', (Math.abs(g) < 0.05 ? 0 : g).toFixed(1)); put('dist', (st.s / 1000).toFixed(st.s < 1e5 ? 2 : 1)); put('total', `of ${route.length / 1000} km`); put('clock', clock(st.ride));
+  const n = bike.max, el = $('cells'); if (el.children.length !== n) { el.textContent = ''; for (let i = 0; i < n; i++) { const c = document.createElement('i'); c.style.height = 30 + 70 * i / (n - 1) + '%'; el.append(c); } }
+  [...el.children].forEach((c, i) => { c.className = (lv !== null && i < lv ? 'on' : '') + (i + 1 === want ? ' want' : ''); }); el.className = lv === want ? 'ok' : '';
+  put('knobText', bike.lost ? 'Bike lost. Pause, stop, then reconnect' : !bike.connected ? 'Reconnecting…' : lv === null ? 'Tell me your level with − and +' : lv === want ? `Level ${lv}: just right` : `Level ${lv}, land wants ${want}`);
+  // what to say at the top: the next change if it is close, otherwise a reminder if the knob is wrong
+  const away = nx ? nx.s - st.s : 1e9, soon = nx && nx.s <= route.length && away / Math.max(st.v, 2.5) < 15, c = $('cue'); let to = null, sub = '';
+  if (soon && nx.level !== lv) { to = nx.level; sub = `in ${Math.max(5, Math.round(away / 5) * 5)} m` + (nx.surface === 'gravel' ? ', gravel ahead' : ''); }
+  else if (!soon && lv !== null && lv !== want && st.f.since > 3) { to = want; sub = 'to match the land'; }
+  c.hidden = to === null || !running;
+  if (!c.hidden) { const up = to > (lv ?? want); c.className = up ? 'up' : 'down'; if (c.children[0].textContent !== `Turn ${up ? 'up' : 'down'} to ${to}`) c.children[0].textContent = `Turn ${up ? 'up' : 'down'} to ${to}`; if (c.children[1].textContent !== sub) c.children[1].textContent = sub; if (soon && cued !== st.cueI) { cued = st.cueI; if (audio) audio.chime(up); } }
+  const p = $('profile'), k = p.getContext('2d'), x = st.s / route.length * p.width; k.clearRect(0, 0, p.width, p.height); k.drawImage(shape, 0, 0); k.fillStyle = '#ffb45c'; k.fillRect(Math.round(x) - 2, 0, 4, p.height);
+}
+function drawProfile() {
+  const p = $('profile'), w = p.width = Math.max(200, Math.round(innerWidth - 56)), h = p.height = 44; shape.width = w; shape.height = h; const c = shape.getContext('2d'), n = Math.floor(route.length / 5); let lo = 1e9, hi = -1e9; for (let i = 0; i <= n; i++) { lo = Math.min(lo, route.Y[i]); hi = Math.max(hi, route.Y[i]); }
+  c.fillStyle = 'rgba(31,27,42,.72)'; for (let x = 0; x < w; x++) { const y = (route.Y[Math.round(x / w * n)] - lo) / Math.max(hi - lo, 30); const t = 5 + y * (h - 8); c.fillRect(x, h - t, 1, t); }
+}
+
+function tick(now) { const dt = (now - last) / 1000; last = now; if (dt > 0 && dt < 5) step(dt); else if (dt >= 5 && rec) rec.stop(); } // a longer gap means the computer slept
+function frame(now) { requestAnimationFrame(frame); tick(now); view.draw(st); frames++; if (riding && now - uiAt > 100) { uiAt = now; hud(); } }
+// Keep riding and recording when the window is hidden. Browsers slow a hidden page's own timers to one a minute, but not a worker's.
+const hidden = () => { if (document.hidden && riding) { tick(performance.now()); hud(); } };
+try { new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 500)'], { type: 'text/javascript' }))).onmessage = hidden; } catch { setInterval(hidden, 500); }
+last = performance.now(); requestAnimationFrame((t) => { last = t; frame(t); });
+addEventListener('resize', () => { drawProfile(); });
+
+async function awake(on) { try { if (on) lock = await navigator.wakeLock?.request('screen'); else { await lock?.release(); lock = null; } } catch {} }
+document.addEventListener('visibilitychange', () => { if (document.hidden) rec?.save(); else if (running) awake(true); });
+addEventListener('pagehide', () => rec?.save());
+function sound(mode) { $('sound').value = $('sound2').value = mode; if (audio) audio.setMode(mode); save(); }
+function begin(b) {
+  bike = b; reset(pickRoute()); save(); if (!audio) audio = createAudio(); audio.start(); sound($('sound').value);
+  $('menu').hidden = true; $('hud').hidden = false; $('sim').hidden = b.sendsLevel && !b.simulated; for (const x of document.querySelectorAll('.pace')) x.hidden = !b.simulated;
+  record(); riding = running = true; awake(true); hud();
+  if (!b.simulated) setTimeout(() => { if (bike === b) $('sim').hidden = b.sendsLevel; }, 5000);
+}
+// one reading, in the order record.js describes
+const reading = () => { const r = roadAt(route, st.s), c = cues[st.cueI], n = (x, k) => +x.toFixed(k); return [n(st.s - st.start, 2), n(st.v, 3), Math.round(bike.power), n(bike.cadence, 1), bike.level, c.level, n(st.f.flow, 2), n(r.y, 2), n(r.grade, 2), n(r.x, 2), n(r.z, 2), c.surface === 'gravel' ? 1 : 0]; };
+function record() {
+  const id = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, base = { id, version: 1, route: route.kind, name: ROUTES[route.kind].name, tz: -new Date().getTimezoneOffset(), bike: bike.name, simulated: !!bike.simulated, from: st.start }, my = st, kind = route.kind;
+  const keep = () => { my.placeKept = opts.has('at') || setPlace(places, kind, my.over ? null : addRide(my.before, my)); };
+  info = () => ({ ...base, start: rec.samples[0][0], end: rec.samples[rec.samples.length - 1][0], totals: { distance: my.s - my.start, time: my.ride, joules: my.joules, up: my.up, down: my.down, matched: my.f.clear } });
+  rec = createRecorder(reading, (from) => { keep(); return saveRide(info(), rec.samples, from); }); navigator.storage?.persist?.().catch(() => {});
+}
+function fillStats(dl, t) {
+  dl.textContent = '';
+  for (const [k, v] of [['Distance', (t.distance / 1000).toFixed(2) + ' km'], ['Riding time', clock(t.time)], ['Climbed', Math.round(t.up) + ' m'], ['Average power', (t.time ? Math.round(t.joules / t.time) : 0) + ' W'], ['Knob matched the land', (t.distance > 1 ? Math.round(t.matched / t.distance * 100) : 0) + '% of the way']]) { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; dl.append(a, b); }
+}
+function stats(title, over) {
+  running = false; audio.pause(true); awake(false); $('cue').hidden = true; $('doneTitle').textContent = title; $('resume').hidden = over; $('quit').textContent = over ? 'Back to menu' : 'Stop for today';
+  fillStats($('stats'), { distance: st.s - st.start, time: st.ride, joules: st.joules, up: st.up, matched: st.f.clear });
+  $('files').hidden = true; $('saved').textContent = ''; rec.stop(); const r = rec, about = info, my = st, now = r.save(), all = addRide(my.before, my);
+  $('whole').hidden = !(my.over && my.before.rides); $('whole').textContent = `Whole route: ${route.length / 1000} km in ${all.rides} rides, ${clock(all.time)} of riding, ${Math.round(all.up)} m climbed.`;
+  now.then(() => { if (rec !== r || running) return; // the rider has moved on
+    $('saved').textContent = !r.worthKeeping ? 'Too short to save.' : r.error ? 'This browser couldn\'t save the ride. Download it before you leave this page.' : !my.placeKept ? 'Ride saved, but this browser couldn\'t keep your place on the route.' : my.over || opts.has('at') ? 'Saved in this browser.' : over ? `Saved. You can continue from ${km(my.s)} km another day.` : 'Saved so far in this browser.';
+    $('files').hidden = !over || !r.worthKeeping; if (!$('files').hidden) $('fileButtons').replaceChildren(...fileButtons(async () => ({ ...about(), samples: r.samples }), $('saved'))); });
+  $('done').hidden = false; (over ? $('quit') : $('resume')).focus();
+}
+const finish = () => stats('You made it', true), pause = () => { if (running) stats('Paused', false); }, resume = () => { $('done').hidden = true; running = true; audio.pause(false); awake(true); };
+
+function fileButtons(getRide, say) {
+  return Object.entries(FORMATS).map(([kind, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = f.name; b.setAttribute('aria-label', `Download ${f.name}`);
+    b.onclick = async () => { try { const ride = await getRide(); if (!ride.samples.length) throw new Error('its readings are missing.'); const a = document.createElement('a'), url = URL.createObjectURL(new Blob([f.make(ride)], { type: f.type })); a.href = url; a.download = fileName(ride, kind); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); say.textContent = `Downloaded ${a.download}`; } catch (e) { say.textContent = `Couldn't make the ${f.name} file: ${e.message}`; } };
+    return b; });
+}
+async function showRides() {
+  let rides; try { rides = await listRides(); } catch (e) { $('rides').hidden = false; $('rideMsg').textContent = `Saved rides can't be opened in this browser: ${e.message}`; return; }
+  $('rides').hidden = !rides.length;
+  $('rideList').replaceChildren(...rides.map((r) => {
+    const d = document.createElement('details'), sum = document.createElement('summary'), when = document.createElement('b'), what = document.createElement('span'), dl = document.createElement('dl'), row = document.createElement('div'), del = document.createElement('button');
+    when.textContent = new Date(r.start * 1000).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    what.textContent = `${r.name}, ${(r.totals.distance / 1000).toFixed(1)} km${r.from ? ` from ${km(r.from)} km` : ''}, ${clock(r.totals.time)}${r.simulated ? ', simulated bike' : ''}`; sum.append(when, what); fillStats(dl, r.totals);
+    del.type = 'button'; del.textContent = 'Delete'; del.onblur = () => { del.textContent = 'Delete'; };
+    del.onclick = async () => { if (del.textContent === 'Delete') { del.textContent = 'Delete for good?'; return; } try { await deleteRide(r.id); $('rideMsg').textContent = 'Ride deleted.'; await showRides(); } catch (e) { $('rideMsg').textContent = `Couldn't delete the ride: ${e.message}`; } };
+    row.className = 'go'; row.append(...fileButtons(async () => ({ ...r, samples: await loadSamples(r.id) }), $('rideMsg')), del); d.append(sum, dl, row); return d; }));
+}
+showRides();
+$('pause').onclick = pause; $('resume').onclick = resume;
+$('quit').onclick = () => { if (!$('resume').hidden) { stats('Ride ended', true); return; } bike.stop(); bike = null; rec = null; $('rideMsg').textContent = ''; showRides(); riding = running = false; $('done').hidden = true; $('hud').hidden = true; $('menu').hidden = false; $('msg').textContent = ''; $('goOn').checked = true; showPlaces(); reset(pickRoute()); };
+$('simulate').onclick = () => begin(simulatedBike());
+async function connect(all) {
+  if (!audio) audio = createAudio(); // made now, while the click still counts as permission to play sound
+  const bs = [$('connect'), $('connectAll'), $('simulate')]; for (const b of bs) b.disabled = true; $('msg').textContent = 'Choose your bike, then keep pedalling.';
+  try { const b = await bluetoothBike(all, (m) => { $('msg').textContent = m; }); $('msg').textContent = ''; begin(b); }
+  catch (e) { $('msg').textContent = e.name === 'NotFoundError' ? 'No bike chosen. Pedal to wake it, then try again.' : `Couldn't connect: ${e.message} Close other apps using the bike and try again.`; }
+  finally { for (const b of bs) b.disabled = false; }
+}
+if (navigator.bluetooth) { $('connect').onclick = () => connect(false); $('connectAll').onclick = () => connect(true); } else { $('connect').disabled = $('connectAll').disabled = true; $('msg').textContent = 'To connect a bike, open this in Chrome or Edge on a computer. You can still ride without one.'; }
+$('sound').onchange = (e) => sound(e.target.value); $('sound2').onchange = (e) => { sound(e.target.value); e.target.blur(); };
+$('sim').onclick = (e) => { const b = e.target.closest('button'); if (!b || !bike) return; if (b.dataset.turn) bike.turn(+b.dataset.turn); else bike.pace(+b.dataset.pace); hud(); };
+addEventListener('keydown', (e) => {
+  if (!riding || /INPUT|SELECT/.test(e.target.tagName)) return;
+  const k = { ArrowUp: () => bike.turn(1), ArrowDown: () => bike.turn(-1), ArrowRight: () => bike.pace(5), ArrowLeft: () => bike.pace(-5), Escape: () => (running ? pause() : $('resume').hidden || resume()) }[e.key]; if (k) { e.preventDefault(); k(); hud(); }
+});
+window.velohaze = { get st() { return st; }, get bike() { return bike; }, get audio() { return audio; }, get rec() { return rec; }, get frames() { return frames; }, view, step }; // for testing

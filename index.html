@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Velohaze</title>
+<style>
+:root{color-scheme:dark;--ink:#fbf1df;--dim:#d5c9c4;--panel:rgba(31,27,42,.86);--line:rgba(251,241,223,.24);--warm:#ffb45c;--cool:#8fdccd;--dark:#1f1b2a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#b9a3a0;color:var(--ink);font:16px/1.45 ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+#view{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:var(--ink);background:rgba(251,241,223,.07);border:1px solid var(--line);border-radius:4px;min-height:44px;padding:8px 14px}
+button{cursor:pointer;font-weight:600}button:hover{background:rgba(251,241,223,.16)}
+button.main{background:var(--warm);border-color:var(--warm);color:var(--dark)}button.main:hover{background:#ffc67f}
+select option{color:#111;background:#fff}
+:focus-visible{outline:3px solid var(--cool);outline-offset:2px}
+.panel{position:fixed;left:0;top:0;bottom:0;width:min(500px,100%);overflow-y:auto;background:var(--panel);padding:max(32px,env(safe-area-inset-top)) 32px 32px}
+h1{font-size:40px;line-height:1.1;margin:0 0 8px;letter-spacing:-.02em}h2{font-size:22px;margin:0 0 12px}
+.panel p{margin:0 0 20px;color:var(--dim);max-width:46ch}
+fieldset{border:0;padding:0;margin:0 0 22px}legend,.lab{font-weight:600;padding:0;margin-bottom:8px;display:block}
+.route{display:grid;grid-template-columns:20px 1fr auto;gap:0 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:4px;margin-bottom:8px;cursor:pointer}
+.route:has(input:checked){border-color:var(--warm);background:rgba(255,180,92,.12)}
+.route input{min-height:0;width:18px;height:18px;margin:0;accent-color:var(--warm)}.route small{grid-column:2/4;color:var(--dim);font-size:14px}
+.nums{display:grid;grid-template-columns:1fr 84px;gap:8px 14px;align-items:center}.nums input{width:84px}
+.go{display:flex;flex-wrap:wrap;gap:10px}#msg{min-height:24px;margin:14px 0 0!important;color:var(--ink)!important}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 0 rgba(31,27,42,.75),0 0 12px rgba(31,27,42,.55)}
+#hud button,#hud select{pointer-events:auto;background:var(--panel);text-shadow:none}
+#cue{position:absolute;top:max(20px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;background:var(--panel);padding:12px 24px;border-radius:4px;text-shadow:none;min-width:270px}
+#cue b{display:block;font-size:30px;line-height:1.2}#cue.up b{color:var(--warm)}#cue.down b{color:var(--cool)}#cue span{color:var(--dim)}
+#top{position:absolute;top:20px;right:20px;display:flex;gap:8px}
+#left{position:absolute;left:28px;bottom:74px}#right{position:absolute;left:28px;top:max(20px,env(safe-area-inset-top))}
+.big{font-size:84px;font-weight:700;line-height:.95;letter-spacing:-.04em}.mid{font-size:34px;font-weight:700;line-height:1.2}
+.unit{font-size:16px;font-weight:400;letter-spacing:0;margin-left:6px;color:var(--ink)}
+#knob{position:absolute;right:28px;bottom:74px;text-align:center;background:var(--panel);padding:10px 16px 12px;border-radius:4px;text-shadow:none}
+#cells{display:flex;gap:5px;align-items:flex-end;height:48px;justify-content:center}
+#cells i{display:block;width:20px;background:rgba(251,241,223,.18);border-radius:2px;position:relative}
+#cells i.on{background:var(--ink)}#cells i.want{outline:3px solid var(--warm);outline-offset:2px}#cells.ok i.on{background:var(--cool)}#cells.ok i.want{outline-color:var(--cool)}
+#knobText{margin-top:8px;font-weight:600;min-width:232px}
+#sim{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}#sim button{padding:6px 10px;font-size:14px}
+#profile{position:absolute;left:28px;right:28px;bottom:16px;width:calc(100% - 56px);height:44px}
+#saved{margin:20px 0 16px}h3{font-size:16px;margin:0 0 10px}.panel p.hint{font-size:14px;margin:14px 0 0}#rides{margin-top:28px}
+details{border:1px solid var(--line);border-radius:4px;margin-bottom:8px;padding:0 12px}summary{cursor:pointer;padding:10px 0;min-height:44px}summary b{margin-right:8px}summary span{display:block;color:var(--dim);font-size:14px}details dl{margin:8px 0 16px}details .go{margin-bottom:14px}#rideMsg{min-height:24px;overflow-wrap:anywhere}#saved{overflow-wrap:anywhere}
+dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{color:var(--dim)}dd{margin:0;font-weight:700;text-align:right}
+@media (max-width:820px),(max-height:560px){.big{font-size:52px}.mid{font-size:22px}#left{left:16px;bottom:66px}#right{left:16px;top:72px}#knob{right:16px;bottom:66px;padding:8px 10px}#cells i{width:12px}#cells{gap:4px;height:32px}#knobText{min-width:0;font-size:14px}#top{left:16px;right:16px;top:16px;justify-content:space-between}#cue{top:180px;min-width:0;width:max-content;max-width:calc(100% - 32px);padding:8px 16px}#cue b{font-size:22px}}
+@media (min-width:621px) and (max-width:820px),(max-height:560px){#cue{top:72px}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="A misty road through hills, seen from behind the rider"></canvas>
+
+<div id="hud" hidden>
+  <div id="cue" role="status" hidden><b></b><span></span></div>
+  <div id="top"><select id="sound2" aria-label="Sound"></select><button id="pause">Pause</button></div>
+  <div id="left"><div class="big"><span id="speed">0</span><span class="unit">km/h</span></div><div class="mid"><span id="power">0</span><span class="unit">W</span></div><div class="mid"><span id="cad">0</span><span class="unit">rpm</span></div></div>
+  <div id="right"><div class="mid"><span id="grade">0</span><span class="unit">% slope</span></div><div class="mid"><span id="dist">0.0</span><span class="unit" id="total">km</span></div><div class="mid"><span id="clock">0:00</span><span class="unit">time</span></div></div>
+  <div id="knob"><div id="cells" aria-hidden="true"></div><div id="knobText"></div>
+    <div id="sim" hidden><button data-turn="-1">Knob −</button><button data-turn="1">Knob +</button><button data-pace="-5" class="pace">Slower legs</button><button data-pace="5" class="pace">Faster legs</button></div></div>
+  <canvas id="profile" aria-hidden="true"></canvas>
+</div>
+
+<main class="panel" id="menu">
+  <h1>Velohaze</h1>
+  <p>Turn your resistance knob to match the land. Get it right and the haze lifts.</p>
+  <fieldset id="routes"><legend>Route</legend></fieldset>
+  <fieldset id="where" hidden><legend>Where to start</legend>
+    <label class="route"><input type="radio" name="where" id="goOn" checked><b id="goOnText"></b></label>
+    <label class="route"><input type="radio" name="where" id="again"><b>Start again from 0 km</b><small>Your saved place on this route is replaced</small></label></fieldset>
+  <fieldset><label class="lab" for="sound">Sound</label><select id="sound" style="width:100%"></select></fieldset>
+  <fieldset><legend>Your knob</legend>
+    <div class="nums"><label for="flat">Comfortable level on the flat</label><input id="flat" type="number" min="1" max="20" value="4"><label for="climb">Hard but doable on a climb</label><input id="climb" type="number" min="2" max="24" value="8"><label for="mass">Your weight in kg</label><input id="mass" type="number" min="30" max="200" value="75"></div></fieldset>
+  <div class="go"><button class="main" id="connect">Connect bike and ride</button><button id="connectAll">Not listed? Show all devices</button><button id="simulate">Ride without a bike</button></div>
+  <p id="msg" role="status"></p>
+  <section id="rides" hidden><h2>Your rides</h2><div id="rideList"></div><p id="rideMsg" role="status"></p><p class="hint">Rides are kept in this browser only. Download any you want to keep: clearing the browser's site data deletes them.</p></section>
+</main>
+
+<section class="panel" id="done" hidden aria-labelledby="doneTitle"><h2 id="doneTitle">Paused</h2><dl id="stats"></dl><p id="whole" hidden></p><div class="go"><button class="main" id="resume">Keep riding</button><button id="quit">End ride</button></div>
+<p id="saved" role="status"></p><div id="files" hidden><h3>Download this ride</h3><div class="go" id="fileButtons"></div><p class="hint">FIT suits Garmin and most training apps. CSV suits spreadsheets and AI chats. GPX needs a location, so it uses a made-up one in the South Pacific.</p></div></section>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

@@ -14,6 +14,7 @@ Without a bike: up and down arrows turn the knob, left and right change how fast
 ## How it works
 
 - `src/world.js`: route, speed physics and knob rules
+- `src/gpx.js`: turns a GPX file into a route
 - `src/render.js`: the world, drawn in WebGL2 at about 270 lines and scaled up
 - `src/compose.js`: writes the music bar by bar, following set rules and chance
 - `src/audio.js`: plays the music, wind, tyres, freewheel and birds, all synthesised
@@ -21,6 +22,15 @@ Without a bike: up and down arrows turn the knob, left and right change how fast
 - `src/record.js`, `src/store.js`: one reading a second, saved every 5 seconds in the browser's own database
 - `src/place.js`: how far you have got on each route
 - `src/files.js`: FIT, GPX, TCX and CSV files
+
+## Your own routes
+
+Choose **Add a GPX route** in the menu, or drop the file on the page. Both recorded rides and planned routes work.
+
+- Distance and hills follow the file. Heights are smoothed, because recorded ones jump about.
+- Bends are softened and never double back: the land is built as a strip along the road, so real hairpins and loops would fold it over itself.
+- Scenery is invented, and the road is always tarmac.
+- The file is read in your browser and isn't sent anywhere. Files with no heights give a flat ride.
 
 ## Your rides
 

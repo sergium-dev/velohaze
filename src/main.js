@@ -3,8 +3,9 @@ import { createRenderer } from './render.js';
 import { createAudio } from './audio.js';
 import { simulatedBike, bluetoothBike } from './bike.js';
 import { createRecorder } from './record.js';
-import { saveRide, listRides, loadSamples, deleteRide } from './store.js';
-import { FORMATS, fileName } from './files.js';
+import { saveRide, listRides, loadSamples, deleteRide, saveRoute, listRoutes, deleteRoute } from './store.js';
+import { FORMATS, fileName, slug } from './files.js';
+import { importGpx, trackRoute } from './gpx.js';
 import { getPlace, setPlace, addRide, nowhere } from './place.js';
 const $ = (id) => document.getElementById(id);
 const SOUNDS = { lofi: 'Lo-fi music', ambient: 'Ambient music', synthwave: 'Synthwave music', nature: 'Nature and bike only', off: 'Off' };
@@ -12,10 +13,11 @@ const opts = new URLSearchParams(location.search); // for testing: ?ride=stage&a
 
 let saved = {}; try { saved = JSON.parse(localStorage.velohaze || '{}'); } catch {}
 const save = () => { try { localStorage.velohaze = JSON.stringify({ route: route.kind, sound: $('sound').value, flat: $('flat').value, climb: $('climb').value, mass: $('mass').value }); } catch {} };
-for (const [k, r] of Object.entries(ROUTES)) {
+function addRow(k, r) {
   const l = document.createElement('label'); l.className = 'route'; l.innerHTML = '<input type="radio" name="route"><b></b><span></span><small></small>';
   l.children[0].value = k; l.children[1].textContent = r.name; l.children[2].textContent = r.km + ' km'; l.children[3].textContent = r.about; $('routes').append(l);
 }
+for (const [k, r] of Object.entries(ROUTES)) addRow(k, r);
 for (const id of ['sound', 'sound2']) for (const [k, v] of Object.entries(SOUNDS)) $(id).append(new Option(v, k));
 for (const k of ['flat', 'climb', 'mass']) if (saved[k]) $(k).value = saved[k];
 $('sound').value = SOUNDS[saved.sound] ? saved.sound : 'lofi';
@@ -32,9 +34,12 @@ const km = (m) => (Math.floor(m / 100) / 10).toFixed(1); // rounded down, so it 
 function showPlaces() { // the menu: how far along each route, and where to start on the chosen one
   for (const i of document.querySelectorAll('[name=route]')) { const p = known(i.value); i.parentNode.children[3].textContent = p ? `${km(p.s)} km done in ${p.rides} ride${p.rides > 1 ? 's' : ''}` : ROUTES[i.value].about; }
   const p = known(pickRoute()); $('where').hidden = !p; if (p) $('goOnText').textContent = `Continue from ${km(p.s)} km`;
+  $('forget').hidden = !ROUTES[pickRoute()].track; $('forget').textContent = 'Remove this route';
 }
+const build = (kind) => (ROUTES[kind].track ? trackRoute(kind, ROUTES[kind].track, ROUTES[kind].seed) : makeRoute(kind));
+const far = (m) => String(+(m / 1000).toFixed(1));
 function reset(kind) {
-  route = !route || route.kind !== kind ? makeRoute(kind) : route; view.setRoute(route);
+  route = !route || route.kind !== kind ? build(kind) : route; view.setRoute(route);
   const flat = number('flat', 1, 20, 4); cues = makeCues(route, { flat, climb: Math.max(flat + 1, number('climb', 2, 24, 8)), max: bike ? bike.max : 11 });
   const from = placeOn(kind);
   st = { s: opts.has('at') ? clamp(Number(opts.get('at')) || 0, 0, route.length - 50) : from ? from.s : 0, before: from || nowhere(), v: 0, u: 1.1, lean: 0, crank: 0, time: 0, light: 0, flow: 0.15, cues, cueI: 0, f: newFlow(), ride: 0, joules: 0, up: 0, down: 0, start: 0, power: 0 };
@@ -43,6 +48,33 @@ function reset(kind) {
 const pickRoute = () => document.querySelector('[name=route]:checked').value;
 const first = ROUTES[opts.get('ride')] ? opts.get('ride') : ROUTES[saved.route] ? saved.route : 'first'; document.querySelector(`[value=${first}]`).checked = true; reset(first);
 showPlaces(); $('routes').onchange = () => { $('goOn').checked = true; showPlaces(); reset(pickRoute()); }; $('where').onchange = () => reset(pickRoute());
+
+// Routes made from GPX files. They stay in this browser and are never uploaded anywhere.
+function listRoute(r) { // r = what importGpx gives
+  if (ROUTES[r.id]) return; const m = Math.round(r.climb);
+  ROUTES[r.id] = { name: r.name, km: r.track.length / 1000, about: `${m.toLocaleString('en')} m of climbing, from a GPX file`, seed: r.seed, track: r.track }; addRow(r.id, { ...ROUTES[r.id], km: far(r.track.length) });
+}
+function choose(kind) { document.querySelector(`[value="${kind}"]`).checked = true; $('goOn').checked = true; showPlaces(); reset(kind); }
+async function addFiles(files) {
+  if (riding) return; const said = []; $('gpxMsg').textContent = 'Reading…'; await new Promise((r) => setTimeout(r, 30));
+  for (const f of files) try {
+    const r = importGpx(await f.arrayBuffer(), f.name), had = !!ROUTES[r.id]; listRoute(r); if (!riding) choose(r.id);
+    let note = had ? 'is already in your list.' : `added: ${far(r.track.length)} km, ${Math.round(r.climb).toLocaleString('en')} m of climbing.`;
+    if (r.track.flat) note += ' The file has no heights, so the ride is flat.'; if (r.track.skipped) note += ` Skipped ${r.track.skipped} gap${r.track.skipped > 1 ? 's' : ''} in the recording.`;
+    if (!had) try { await saveRoute({ ...r, added: Date.now() }); } catch (e) { note += ` It couldn't be saved, so it will be gone after a reload: ${e.message}`; }
+    said.push(`${ROUTES[r.id].name} ${note}`);
+  } catch (e) { said.push(`${f.name}: ${e.message}`); }
+  $('gpxMsg').textContent = said.join(' ');
+}
+$('addGpx').onclick = () => $('gpx').click(); $('gpx').onchange = async (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) await addFiles(fs); };
+addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
+addEventListener('drop', (e) => { if (!e.dataTransfer?.files.length) return; e.preventDefault(); addFiles([...e.dataTransfer.files]); });
+$('forget').onblur = () => { $('forget').textContent = 'Remove this route'; };
+$('forget').onclick = async () => {
+  const kind = pickRoute(), b = $('forget'); if (b.textContent === 'Remove this route') { b.textContent = 'Remove it for good?'; return; }
+  try { await deleteRoute(kind); setPlace(places, kind, null); const { name } = ROUTES[kind]; document.querySelector(`[value="${kind}"]`).parentNode.remove(); delete ROUTES[kind]; choose('first'); $('gpxMsg').textContent = `${name} removed. Rides you did on it are kept.`; } catch (e) { $('gpxMsg').textContent = `Couldn't remove the route: ${e.message}`; }
+};
+listRoutes().then((all) => { const before = pickRoute(); all.forEach(listRoute); const want = opts.get('ride') || saved.route; if (!riding && before === first && ROUTES[want]?.track) choose(want); else if (!riding) showPlaces(); }, (e) => { $('gpxMsg').textContent = `Your added routes can't be opened: ${e.message}`; });
 
 function step(dt) {
   st.time += dt; st.level = bike ? bike.level : null; const road = roadAt(route, st.s);
@@ -69,7 +101,7 @@ const clock = (t) => { const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 
 function hud() {
   const g = roadAt(route, st.s).grade, now = cues[st.cueI], nx = cues[st.cueI + 1], want = now.level, lv = bike.level;
   put('speed', String(Math.round(st.v * 3.6))); put('power', String(Math.round(st.power))); put('cad', String(Math.round(bike.cadence)));
-  put('grade', (Math.abs(g) < 0.05 ? 0 : g).toFixed(1)); put('dist', (st.s / 1000).toFixed(st.s < 1e5 ? 2 : 1)); put('total', `of ${route.length / 1000} km`); put('clock', clock(st.ride));
+  put('grade', (Math.abs(g) < 0.05 ? 0 : g).toFixed(1)); put('dist', (st.s / 1000).toFixed(st.s < 1e5 ? 2 : 1)); put('total', `of ${far(route.length)} km`); put('clock', clock(st.ride));
   const n = bike.max, el = $('cells'); if (el.children.length !== n) { el.textContent = ''; for (let i = 0; i < n; i++) { const c = document.createElement('i'); c.style.height = 30 + 70 * i / (n - 1) + '%'; el.append(c); } }
   [...el.children].forEach((c, i) => { c.className = (lv !== null && i < lv ? 'on' : '') + (i + 1 === want ? ' want' : ''); }); el.className = lv === want ? 'ok' : '';
   put('knobText', bike.lost ? 'Bike lost. Pause, stop, then reconnect' : !bike.connected ? 'Reconnecting…' : lv === null ? 'Tell me your level with − and +' : lv === want ? `Level ${lv}: just right` : `Level ${lv}, land wants ${want}`);
@@ -107,7 +139,7 @@ function begin(b) {
 // one reading, in the order record.js describes
 const reading = () => { const r = roadAt(route, st.s), c = cues[st.cueI], n = (x, k) => +x.toFixed(k); return [n(st.s - st.start, 2), n(st.v, 3), Math.round(bike.power), n(bike.cadence, 1), bike.level, c.level, n(st.f.flow, 2), n(r.y, 2), n(r.grade, 2), n(r.x, 2), n(r.z, 2), c.surface === 'gravel' ? 1 : 0]; };
 function record() {
-  const id = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, base = { id, version: 1, route: route.kind, name: ROUTES[route.kind].name, tz: -new Date().getTimezoneOffset(), bike: bike.name, simulated: !!bike.simulated, from: st.start }, my = st, kind = route.kind;
+  const id = crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`, base = { id, version: 1, route: route.kind, slug: ROUTES[route.kind].track ? slug(ROUTES[route.kind].name) : route.kind, name: ROUTES[route.kind].name, tz: -new Date().getTimezoneOffset(), bike: bike.name, simulated: !!bike.simulated, from: st.start }, my = st, kind = route.kind;
   const keep = () => { my.placeKept = opts.has('at') || setPlace(places, kind, my.over ? null : addRide(my.before, my)); };
   info = () => ({ ...base, start: rec.samples[0][0], end: rec.samples[rec.samples.length - 1][0], totals: { distance: my.s - my.start, time: my.ride, joules: my.joules, up: my.up, down: my.down, matched: my.f.clear } });
   rec = createRecorder(reading, (from) => { keep(); return saveRide(info(), rec.samples, from); }); navigator.storage?.persist?.().catch(() => {});
@@ -120,7 +152,7 @@ function stats(title, over) {
   running = false; audio.pause(true); awake(false); $('cue').hidden = true; $('doneTitle').textContent = title; $('resume').hidden = over; $('quit').textContent = over ? 'Back to menu' : 'Stop for today';
   fillStats($('stats'), { distance: st.s - st.start, time: st.ride, joules: st.joules, up: st.up, matched: st.f.clear });
   $('files').hidden = true; $('saved').textContent = ''; rec.stop(); const r = rec, about = info, my = st, now = r.save(), all = addRide(my.before, my);
-  $('whole').hidden = !(my.over && my.before.rides); $('whole').textContent = `Whole route: ${route.length / 1000} km in ${all.rides} rides, ${clock(all.time)} of riding, ${Math.round(all.up)} m climbed.`;
+  $('whole').hidden = !(my.over && my.before.rides); $('whole').textContent = `Whole route: ${far(route.length)} km in ${all.rides} rides, ${clock(all.time)} of riding, ${Math.round(all.up)} m climbed.`;
   now.then(() => { if (rec !== r || running) return; // the rider has moved on
     $('saved').textContent = !r.worthKeeping ? 'Too short to save.' : r.error ? 'This browser couldn\'t save the ride. Download it before you leave this page.' : !my.placeKept ? 'Ride saved, but this browser couldn\'t keep your place on the route.' : my.over || opts.has('at') ? 'Saved in this browser.' : over ? `Saved. You can continue from ${km(my.s)} km another day.` : 'Saved so far in this browser.';
     $('files').hidden = !over || !r.worthKeeping; if (!$('files').hidden) $('fileButtons').replaceChildren(...fileButtons(async () => ({ ...about(), samples: r.samples }), $('saved'))); });

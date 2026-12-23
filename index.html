@@ -23,6 +23,7 @@ fieldset{border:0;padding:0;margin:0 0 22px}legend,.lab{font-weight:600;padding:
 .route:has(input:checked){border-color:var(--warm);background:rgba(255,180,92,.12)}
 .route input{min-height:0;width:18px;height:18px;margin:0;accent-color:var(--warm)}.route small{grid-column:2/4;color:var(--dim);font-size:14px}
 .nums{display:grid;grid-template-columns:1fr 84px;gap:8px 14px;align-items:center}.nums input{width:84px}
+.route b{overflow-wrap:anywhere;min-width:0}#routes{margin-bottom:8px}#own{margin-bottom:10px}.panel p#gpxMsg{color:var(--ink);margin:0 0 18px;overflow-wrap:anywhere}
 .go{display:flex;flex-wrap:wrap;gap:10px}#msg{min-height:24px;margin:14px 0 0!important;color:var(--ink)!important}
 #hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 0 rgba(31,27,42,.75),0 0 12px rgba(31,27,42,.55)}
 #hud button,#hud select{pointer-events:auto;background:var(--panel);text-shadow:none}
@@ -63,6 +64,8 @@ dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{c
   <h1>Velohaze</h1>
   <p>Turn your resistance knob to match the land. Get it right and the haze lifts.</p>
   <fieldset id="routes"><legend>Route</legend></fieldset>
+  <div class="go" id="own"><button type="button" id="addGpx">Add a GPX route</button><button type="button" id="forget" hidden>Remove this route</button><input type="file" id="gpx" accept=".gpx,application/gpx+xml" multiple hidden></div>
+  <p id="gpxMsg" role="status"></p>
   <fieldset id="where" hidden><legend>Where to start</legend>
     <label class="route"><input type="radio" name="where" id="goOn" checked><b id="goOnText"></b></label>
     <label class="route"><input type="radio" name="where" id="again"><b>Start again from 0 km</b><small>Your saved place on this route is replaced</small></label></fieldset>

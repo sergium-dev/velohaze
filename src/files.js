@@ -2,7 +2,7 @@
 // ride = { start, end, tz (minutes ahead of UTC), route, name, simulated, totals: { distance, time, joules, up, down }, samples }
 import { T, DIST, SPEED, POWER, CAD, LEVEL, TARGET, CLEAR, HEIGHT, SLOPE, EAST, SOUTH, GRAVEL, START } from './record.js';
 const SEA = 200; // the made-up routes start 200 m above sea level, so valleys never end up under water
-// GPX can't exist without a location. The route is invented, so it is drawn in the emptiest part of the South Pacific.
+// GPX can't exist without a location. The ride happened indoors, so it is drawn in the emptiest part of the South Pacific.
 const LAT = -48.5, LON = -125, DEG = 6371008.8 * Math.PI / 180;
 export function place(s) { const lat = LAT - s[SOUTH] / DEG; return [lat, LON + s[EAST] / (DEG * Math.cos(lat * Math.PI / 180))]; }
 const iso = (t) => new Date(t * 1000).toISOString().replace('.000', ''), round = Math.round, fix = (x, n) => String(+x.toFixed(n));
@@ -52,7 +52,7 @@ export function toFit(ride) {
 }
 
 export function toGpx(ride) {
-  const out = ['<?xml version="1.0" encoding="UTF-8"?>', '<gpx version="1.1" creator="Velohaze" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">', `<metadata><name>${xml(title(ride))}</name><desc>Indoor ride on an invented route. The location is not real.</desc><time>${iso(ride.samples[0][T])}</time></metadata>`, `<trk><name>${xml(title(ride))}</name><type>VirtualRide</type>`];
+  const out = ['<?xml version="1.0" encoding="UTF-8"?>', '<gpx version="1.1" creator="Velohaze" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">', `<metadata><name>${xml(title(ride))}</name><desc>Indoor ride. The location is not real.</desc><time>${iso(ride.samples[0][T])}</time></metadata>`, `<trk><name>${xml(title(ride))}</name><type>VirtualRide</type>`];
   for (const part of stretches(ride)) { out.push('<trkseg>'); for (const s of part) { const [lat, lon] = place(s); out.push(`<trkpt lat="${lat.toFixed(7)}" lon="${lon.toFixed(7)}"><ele>${fix(s[HEIGHT] + SEA, 1)}</ele><time>${iso(s[T])}</time><extensions><power>${round(s[POWER])}</power><gpxtpx:TrackPointExtension><gpxtpx:cad>${Math.min(254, round(s[CAD]))}</gpxtpx:cad></gpxtpx:TrackPointExtension></extensions></trkpt>`); } out.push('</trkseg>'); }
   out.push('</trk>', '</gpx>', ''); return out.join('\n');
 }
@@ -70,4 +70,5 @@ export function toCsv(ride) {
   out.push(''); return out.join('\n');
 }
 export const FORMATS = { fit: { name: 'FIT', make: toFit, type: 'application/octet-stream' }, gpx: { name: 'GPX', make: toGpx, type: 'application/gpx+xml' }, tcx: { name: 'TCX', make: toTcx, type: 'application/vnd.garmin.tcx+xml' }, csv: { name: 'CSV', make: toCsv, type: 'text/csv' } };
-export function fileName(ride, kind) { const d = new Date((ride.samples[0][T] + ride.tz * 60) * 1000).toISOString(); return `velohaze-${d.slice(0, 10)}-${d.slice(11, 16).replace(':', '')}-${ride.route}.${kind}`; }
+export function fileName(ride, kind) { const d = new Date((ride.samples[0][T] + ride.tz * 60) * 1000).toISOString(); return `velohaze-${d.slice(0, 10)}-${d.slice(11, 16).replace(':', '')}-${ride.slug || ride.route}.${kind}`; }
+export const slug = (name) => name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-$/, '') || 'my-route';

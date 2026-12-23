@@ -16,20 +16,21 @@ vec3 fogged(vec3 c,vec3 p){
   return mix(c,sky(normalize(vec3(d.x,max(d.y,0.)*.5+.02,d.z))),f);
 }`;
 const HEAD = '#version 300 es\nprecision highp float;\n';
-const LIT = `vec3 lit(vec3 c,vec3 p,vec3 n){ if(dot(n,p)>0.) n=-n; float k=max(dot(n,uDir)*.75+.25,0.); return c*(uAmb*(.72+.38*n.y)+uSun*k*.75*(1.-.7*uHaze)); }`;
+const LIT = `vec3 shade(vec3 c,vec3 n){ float k=max(dot(n,uDir)*.75+.25,0.); return c*(uAmb*(.72+.38*n.y)+uSun*k*.75*(1.-.7*uHaze)); }
+vec3 lit(vec3 c,vec3 p,vec3 n){ return shade(c,dot(n,p)>0.?-n:n); }`;
 const FLAT = 'vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));';
 
 const P = {
   terrain: [`${HEAD}layout(location=0)in vec3 a;layout(location=1)in vec3 c;layout(location=2)in vec3 r;uniform mat4 uVP;uniform vec3 uOff;out vec3 vP,vC;out vec3 vR;void main(){vP=a+uOff;vC=c;vR=r;gl_Position=uVP*vec4(vP,1.);}`,
     `${HEAD}in vec3 vP,vC,vR;out vec4 o;${SKY}${LIT}
 float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-void main(){${FLAT} vec3 c=vC; float u=abs(vR.x), near=1.-smoothstep(25.,90.,length(vP)); vec2 g=floor(vec2(vR.x,vR.y)*vec2(5.,2.5)); float r=h(g);
+void main(){${FLAT} if(n.y<0.) n=-n; vec3 c=vC; float u=abs(vR.x), near=1.-smoothstep(25.,90.,length(vP)); vec2 g=floor(vec2(vR.x,vR.y)*vec2(5.,2.5)); float r=h(g);
   if(u<3.){ // the path: tarmac with a worn centre line, or pale gravel with wheel tracks
     vec3 tar=vec3(.36,.34,.40)+(r-.5)*.05*near; float line=step(u,.07)*step(fract(vR.y/6.),.5); tar=mix(tar,vec3(.86,.80,.66),line*.8); tar=mix(tar,vec3(.80,.74,.62),step(2.72,u)*step(u,2.84)*.7);
     vec3 gr=vec3(.66,.55,.43)+(r-.5)*.08*near; gr*=1.-.16*smoothstep(.5,.0,abs(u-1.1));
     c=mix(tar,gr,step(.5,vR.z)); n=normalize(mix(n,vec3(0,1,0),.8));
   } else c*=1.+(r-.5)*.30*near;
-  o=vec4(fogged(lit(c,vP,n),vP),1.);}`],
+  o=vec4(fogged(shade(c,n),vP),1.);}`],
   plants: [`${HEAD}layout(location=0)in vec3 a;layout(location=1)in vec4 c;layout(location=2)in vec4 i;layout(location=3)in vec4 t;uniform mat4 uVP;uniform vec3 uOff;uniform float uTime2;out vec3 vP,vC;
 void main(){float s=sin(t.x),k=cos(t.x);vec3 p=a*vec3(i.w*t.z,i.w,i.w*t.z);p=vec3(p.x*k-p.z*s,p.y,p.x*s+p.z*k);p.x+=sin(uTime2*1.3+i.x*.3+i.z*.2)*.035*p.y*c.a;vP=p+i.xyz+uOff;
 float v=t.y;vec3 leaf=v<.62?mix(vec3(.13,.30,.27),vec3(.24,.42,.28),v/.62):v<.85?mix(vec3(.62,.44,.20),vec3(.80,.47,.24),(v-.62)/.23):mix(vec3(.66,.30,.28),vec3(.80,.50,.52),(v-.85)/.15);

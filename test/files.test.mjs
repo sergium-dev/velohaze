@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { execFileSync } from 'node:child_process';
-import { createRecorder } from '../src/record.js'; import { toFit, toGpx, toTcx, toCsv, crc, fileName, place } from '../src/files.js';
+import { createRecorder } from '../src/record.js'; import { toFit, toGpx, toTcx, toCsv, crc, fileName, place, slug } from '../src/files.js';
 import { makeRoute, roadAt, stepSpeed, simPower, ROUTES } from '../src/world.js';
 
 function ride(kind = 'first', { seconds = 600, pauseAt = 300, speed = 0, level = 5 } = {}) { // rides a real route through the real recorder
@@ -71,3 +71,4 @@ test('a whole 300 km stage: quick to make, small enough to upload', () => {
   for (const [k, f] of Object.entries({ toFit, toGpx, toTcx, toCsv })) { const t = performance.now(), size = f(L).length / 1e6, ms = performance.now() - t; console.log(`${k}: ${L.samples.length} readings, ${size.toFixed(1)} MB, ${ms.toFixed(0)} ms`); assert.ok(size < 25 && ms < 3000); }
   const [lat, lon] = place(L.samples.at(-1)); assert.ok(lat < -45 && lat > -49 && lon < -124 && lon > -126);
 });
+test('names of added routes are safe in file names', () => { assert.equal(slug('Col de l\'Iséran / 2770 m'), 'col-de-l-iseran-2770-m'); assert.equal(slug('東京'), 'my-route'); assert.match(fileName({ ...R, route: 'gpx-1x', slug: slug('../My Loop') }, 'gpx'), /-0130-my-loop\.gpx$/); });

@@ -8,13 +8,28 @@ Indoor rides through a misty, low-res world. Turn your bike's resistance knob to
 npm start
 ```
 
-Open http://localhost:8421 in Chrome or Edge (they can connect to Bluetooth bikes). Other browsers can ride with the simulated bike.
+You need [Node](https://nodejs.org) 20 or newer, and nothing else. Open http://localhost:8421 in Chrome or Edge (they can connect to Bluetooth bikes). Other browsers can ride with the simulated bike.
 Without a bike: up and down arrows turn the knob, left and right change how fast you pedal, Esc pauses.
+
+## Test ride: try it without a bike
+
+Choose **Test ride** in the menu, or open http://localhost:8421/?test to start in one straight away. It adds a panel of controls (press T to hide it), and nothing about it is saved.
+
+- **Who turns the knob:** you, a quick rider who follows every change, or a late one who loses the haze.
+- **Time:** from a quarter speed to 16 times faster.
+- **Place:** drag along the route, or jump to the next climb, descent or gravel, the steepest parts, or just before the finish.
+- **Power** and **haze:** leave them to the game, or set them yourself.
+- **What the physics is doing:** the speed you would settle at on this slope, and the watts going to or coming from your legs, the hill, the tyres and the air.
+- **What the game is doing:** whether the knob matches, whether the haze is clearing or closing in, and the frame rate.
+
+**Ride without a bike** is an ordinary ride on the simulated bike: it is saved like any other.
+Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage.
 
 ## How it works
 
 - `src/world.js`: route, speed physics and knob rules
 - `src/gpx.js`: turns a GPX file into a route
+- `src/lab.js`: the test ride's controls
 - `src/render.js`: the world, drawn in WebGL2 at about 270 lines and scaled up
 - `src/compose.js`: writes the music bar by bar, following set rules and chance
 - `src/audio.js`: plays the music, wind, tyres, freewheel and birds, all synthesised
@@ -45,7 +60,12 @@ Your place on each route is kept too. Choose **Continue** in the menu to carry o
 
 Calories are estimated from the work done on the pedals. Heart rate isn't recorded yet.
 
-`npm test` runs the checks. Add `?ride=stage&at=180000&auto` to the address to start 180 km in, with the simulated knob turning itself.
+## Tests
+
+- `npm test`: the rules, files and music, in about a second.
+- `npm run test:browser`: real rides in Chromium and WebKit (the engine inside Safari), and at iPad size, including a stand-in Bluetooth bike that replays messages from a real one. The first time, run `npm install` and then `npx playwright install chromium webkit`. Keep the computer awake while they run.
+
+They can't tell you how a real bike, a real iPad or the music feels.
 
 ## Not done yet
 

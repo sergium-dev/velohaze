@@ -39,11 +39,16 @@ fieldset{border:0;padding:0;margin:0 0 22px}legend,.lab{font-weight:600;padding:
 #cells i.on{background:var(--ink)}#cells i.want{outline:3px solid var(--warm);outline-offset:2px}#cells.ok i.on{background:var(--cool)}#cells.ok i.want{outline-color:var(--cool)}
 #knobText{margin-top:8px;font-weight:600;min-width:232px}
 #sim{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}#sim button{padding:6px 10px;font-size:14px}
+#lab{position:absolute;right:20px;top:76px;width:300px;max-height:calc(100% - 144px);overflow-y:auto;pointer-events:auto;background:var(--panel);text-shadow:none;border-radius:4px;padding:10px 16px;font-size:14px;line-height:1.35}
+#hud.panelled #knob{left:200px;right:auto}#hud.test #cue{left:calc(50% - 160px)}#lab h3{font-size:14px;margin:10px 0 4px}#lab .row{display:flex;justify-content:space-between;gap:8px;align-items:center}#lab label{display:flex;gap:8px;align-items:center;min-height:28px}
+#lab .lab{margin:0}#lab button,#lab select{min-height:32px;padding:3px 8px;font-size:14px;width:100%}#lab input{min-height:0;padding:0;accent-color:var(--warm)}#lab input[type=range]{width:100%;height:24px;margin:0;display:block}#lab input[type=checkbox]{width:18px;height:18px;margin:0}#lab input:disabled{opacity:.35}
+#lab .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}#lab .rates{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#lab [aria-pressed=true]{background:var(--warm);border-color:var(--warm);color:var(--dark)}#lab output{color:var(--dim)}#lab dl{gap:1px 12px;margin:0}#lab p{margin:6px 0 0}#lab p:empty{display:none}
 #profile{position:absolute;left:28px;right:28px;bottom:16px;width:calc(100% - 56px);height:44px}
 #saved{margin:20px 0 16px}h3{font-size:16px;margin:0 0 10px}.panel p.hint{font-size:14px;margin:14px 0 0}#rides{margin-top:28px}
 details{border:1px solid var(--line);border-radius:4px;margin-bottom:8px;padding:0 12px}summary{cursor:pointer;padding:10px 0;min-height:44px}summary b{margin-right:8px}summary span{display:block;color:var(--dim);font-size:14px}details dl{margin:8px 0 16px}details .go{margin-bottom:14px}#rideMsg{min-height:24px;overflow-wrap:anywhere}#saved{overflow-wrap:anywhere}
 dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{color:var(--dim)}dd{margin:0;font-weight:700;text-align:right}
-@media (max-width:820px),(max-height:560px){.big{font-size:52px}.mid{font-size:22px}#left{left:16px;bottom:66px}#right{left:16px;top:72px}#knob{right:16px;bottom:66px;padding:8px 10px}#cells i{width:12px}#cells{gap:4px;height:32px}#knobText{min-width:0;font-size:14px}#top{left:16px;right:16px;top:16px;justify-content:space-between}#cue{top:180px;min-width:0;width:max-content;max-width:calc(100% - 32px);padding:8px 16px}#cue b{font-size:22px}}
+@media (max-width:820px),(max-height:560px){.big{font-size:52px}.mid{font-size:22px}#left{left:16px;bottom:66px}#right{left:16px;top:72px}#knob{right:16px;bottom:66px;padding:8px 10px}#cells i{width:12px}#cells{gap:4px;height:32px}#knobText{min-width:0;font-size:14px}#top{left:16px;right:16px;top:16px;justify-content:space-between}#cue{top:180px;min-width:0;width:max-content;max-width:calc(100% - 32px);padding:8px 16px}#cue b{font-size:22px}#lab{left:16px;right:16px;top:72px;width:auto;max-height:calc(100% - 150px)}#hud.panelled :is(#cue,#knob,#left,#right){visibility:hidden}}
+@media (max-width:1180px) and (min-width:821px){#hud.test #cue{top:150px}}@media (max-width:820px){#hud.test #cue{left:50%}}
 @media (min-width:621px) and (max-width:820px),(max-height:560px){#cue{top:72px}}
 </style>
 </head>
@@ -52,11 +57,21 @@ dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{c
 
 <div id="hud" hidden>
   <div id="cue" role="status" hidden><b></b><span></span></div>
-  <div id="top"><select id="sound2" aria-label="Sound"></select><button id="pause">Pause</button></div>
+  <div id="top"><select id="sound2" aria-label="Sound"></select><button id="labToggle" aria-expanded="false" aria-controls="lab" hidden>Test controls</button><button id="pause">Pause</button></div>
   <div id="left"><div class="big"><span id="speed">0</span><span class="unit">km/h</span></div><div class="mid"><span id="power">0</span><span class="unit">W</span></div><div class="mid"><span id="cad">0</span><span class="unit">rpm</span></div></div>
   <div id="right"><div class="mid"><span id="grade">0</span><span class="unit">% slope</span></div><div class="mid"><span id="dist">0.0</span><span class="unit" id="total">km</span></div><div class="mid"><span id="clock">0:00</span><span class="unit">time</span></div></div>
   <div id="knob"><div id="cells" aria-hidden="true"></div><div id="knobText"></div>
     <div id="sim" hidden><button data-turn="-1">Knob −</button><button data-turn="1">Knob +</button><button data-pace="-5" class="pace">Slower legs</button><button data-pace="5" class="pace">Faster legs</button></div></div>
+  <section id="lab" aria-label="Test controls" hidden>
+    <label class="lab" for="labRider">Who turns the knob</label><select id="labRider" data-lab="rider"><option value="me">I do</option><option value="ready">A quick rider</option><option value="late">A late rider</option></select>
+    <h3>Time</h3><div class="rates"><button type="button" data-rate="0.25" aria-pressed="false">¼×</button><button type="button" data-rate="1" aria-pressed="true">1×</button><button type="button" data-rate="4" aria-pressed="false">4×</button><button type="button" data-rate="16" aria-pressed="false">16×</button></div>
+    <h3 class="row">Place <output data-lab="placeOut"></output></h3><input type="range" min="0" max="1" step="1" value="0" data-lab="place" aria-label="Place on the route">
+    <div class="grid"><button type="button" data-spot="climb">Next climb</button><button type="button" data-spot="descent">Next descent</button><button type="button" data-spot="steepest-climb">Steepest up</button><button type="button" data-spot="steepest-descent">Steepest down</button><button type="button" data-spot="gravel">Next gravel</button><button type="button" data-spot="finish">Near finish</button></div><p role="status" data-lab="note"></p>
+    <div class="row"><label><input type="checkbox" data-lab="wattsOn">Set the power</label><output data-lab="wattsOut"></output></div><input type="range" min="0" max="600" step="5" value="100" data-lab="watts" aria-label="Power in watts">
+    <div class="row"><label><input type="checkbox" data-lab="hazeOn">Set the haze</label><output data-lab="hazeOut"></output></div><input type="range" min="0" max="100" step="1" value="50" data-lab="haze" aria-label="How clear the haze is, in percent">
+    <h3>What the physics is doing</h3><dl><dt>Would settle at</dt><dd data-lab="settles"></dd><dt>Your legs</dt><dd data-lab="legs"></dd><dt>Slope</dt><dd data-lab="hill"></dd><dt>Tyres</dt><dd data-lab="rolling"></dd><dt>Air</dt><dd data-lab="air"></dd></dl>
+    <h3>What the game is doing</h3><dl><dt>Knob</dt><dd data-lab="fit"></dd><dt>Haze</dt><dd data-lab="mood"></dd><dt>Frames</dt><dd data-lab="fps"></dd></dl>
+  </section>
   <canvas id="profile" aria-hidden="true"></canvas>
 </div>
 
@@ -72,7 +87,8 @@ dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{c
   <fieldset><label class="lab" for="sound">Sound</label><select id="sound" style="width:100%"></select></fieldset>
   <fieldset><legend>Your knob</legend>
     <div class="nums"><label for="flat">Comfortable level on the flat</label><input id="flat" type="number" min="1" max="20" value="4"><label for="climb">Hard but doable on a climb</label><input id="climb" type="number" min="2" max="24" value="8"><label for="mass">Your weight in kg</label><input id="mass" type="number" min="30" max="200" value="75"></div></fieldset>
-  <div class="go"><button class="main" id="connect">Connect bike and ride</button><button id="connectAll">Not listed? Show all devices</button><button id="simulate">Ride without a bike</button></div>
+  <div class="go"><button class="main" id="connect">Connect bike and ride</button><button id="connectAll">Not listed? Show all devices</button><button id="simulate">Ride without a bike</button><button id="test">Test ride</button></div>
+  <p class="hint">A test ride needs no bike. It adds controls for power, time, place and haze, and isn't saved.</p>
   <p id="msg" role="status"></p>
   <section id="rides" hidden><h2>Your rides</h2><div id="rideList"></div><p id="rideMsg" role="status"></p><p class="hint">Rides are kept in this browser only. Download any you want to keep: clearing the browser's site data deletes them.</p></section>
 </main>

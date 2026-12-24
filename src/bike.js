@@ -5,9 +5,9 @@ const uuid = (h) => `0000${h}-0000-1000-8000-00805f9b34fb`;
 const base = () => ({ power: 0, cadence: 0, level: null, sendsLevel: false, max: 11, at: 0, name: '', connected: true });
 
 export function simulatedBike() {
-  const b = { ...base(), name: 'Simulated bike', simulated: true, level: 4, sendsLevel: true, wantCadence: 65,
+  const b = { ...base(), name: 'Simulated bike', simulated: true, level: 4, sendsLevel: true, wantCadence: 65, watts: null, // watts: a set power instead of the knob's, for test rides
     turn(d) { b.level = clamp(b.level + d, 1, b.max); }, pace(d) { b.wantCadence = clamp(b.wantCadence + d, 0, 110); },
-    tick(dt) { b.cadence += (b.wantCadence - b.cadence) * Math.min(1, dt * 1.5); if (!b.wantCadence && b.cadence < 1) b.cadence = 0; b.power = simPower(b.level, b.cadence); b.at = performance.now(); }, stop() {} };
+    tick(dt) { b.cadence += (b.wantCadence - b.cadence) * Math.min(1, dt * 1.5); if (!b.wantCadence && b.cadence < 1) b.cadence = 0; b.power = b.watts ?? simPower(b.level, b.cadence); b.at = performance.now(); }, stop() {} };
   return b;
 }
 

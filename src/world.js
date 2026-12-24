@@ -87,12 +87,16 @@ export function makeCues(route, prefs) {
 export function cueIndex(cues, s) { let a = 0, b = cues.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (cues[m].s <= s) a = m; else b = m - 1; } return a; }
 
 // Speed from power: gravity, rolling resistance, air. Speeds in m/s, gradient in %.
+export function forces(v, power, grade, mass, surface = 'road', tuck = v > 11 && power < 40 ? 0.24 : 0.34) { // newtons: push drives, the rest hold back (hill is negative going down)
+  const th = Math.atan(grade / 100);
+  return { push: Math.min(power * 0.97 / Math.max(v, 1), 300), hill: mass * 9.81 * Math.sin(th), roll: v > 0.05 ? mass * 9.81 * (surface === 'gravel' ? 0.008 : 0.005) : 0, air: 0.6 * tuck * v * v };
+}
 export function stepSpeed(v, power, grade, mass, dt, surface = 'road') {
-  const th = Math.atan(grade / 100), crr = surface === 'gravel' ? 0.008 : 0.005, tuck = v > 11 && power < 40 ? 0.24 : 0.34;
+  const tuck = v > 11 && power < 40 ? 0.24 : 0.34;
   const n = Math.max(1, Math.ceil(dt / 0.05)), h = dt / n;
   for (let i = 0; i < n; i++) {
-    const push = Math.min(power * 0.97 / Math.max(v, 1), 300);
-    v = Math.max(0, v + (push - mass * 9.81 * (Math.sin(th) + (v > 0.05 ? crr : 0)) - 0.6 * tuck * v * v) / (mass * 1.03) * h);
+    const f = forces(v, power, grade, mass, surface, tuck);
+    v = Math.max(0, v + (f.push - f.hill - f.roll - f.air) / (mass * 1.03) * h);
   }
   return v;
 }

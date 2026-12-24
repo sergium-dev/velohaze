@@ -37,6 +37,6 @@ export function createLab(root, lab, { jump, look }) {
     put('settles', `${(end * 3.6).toFixed(1)} km/h`); put('legs', sign(f.push * l.v)); put('hill', sign(-f.hill * l.v)); put('rolling', sign(-f.roll * l.v)); put('air', sign(-f.air * l.v));
     put('fit', l.level === l.want ? 'matches' : `${Math.abs(l.level - l.want)} too ${l.level > l.want ? 'high' : 'low'}`);
     put('mood', `${Math.round(l.haze * 100)}% clear, ${lab.haze !== null ? 'held' : l.trend > 0 ? 'clearing' : l.trend < 0 ? 'closing in' : l.level !== l.want && l.since < 9 ? `forgiving for ${Math.ceil(clamp(9 - l.since, 0, 9))} s` : 'steady'}`);
-    put('fps', `${Math.round(l.fps)} a second, ${l.cost.toFixed(1)} ms of code`);
+    put('fps', `${Math.round(l.fps)} a second (${l.cost.toFixed(1)} ms)`);
   } };
 }

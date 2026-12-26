@@ -44,3 +44,25 @@ test('nothing overlaps or runs off the screen @touch', async ({ page }) => {
 test('the test controls can be used by touch @touch', async ({ page, hasTouch }) => {
   test.skip(!hasTouch, 'needs a touch screen'); await page.goto('/'); await page.getByRole('button', { name: 'Test ride' }).tap(); await page.getByRole('button', { name: 'Next descent' }).tap(); expect((await state(page)).s).toBeGreaterThan(50); await page.getByRole('button', { name: 'Knob +' }).tap(); expect((await state(page)).level).toBe(5);
 });
+
+const pixels = (page) => page.evaluate(() => { const { view, st } = window.velohaze, gl = view.gl, w = 64, p = new Uint8Array(4 * w * w); view.draw(st); gl.readPixels(gl.drawingBufferWidth / 2 - w / 2, gl.drawingBufferHeight - w - 4, w, w, gl.RGBA, gl.UNSIGNED_BYTE, p); let sum = 0; p.forEach((x, i) => { if (i % 4 < 3) sum += x; }); return { error: view.info().error, sky: sum / (w * w * 3) }; });
+test('the time of day and the weather can be set, and change the picture', async ({ page }) => {
+  await page.goto('/?test&hour=12&weather=clear'); const noon = await pixels(page); expect(noon.error).toBe(0); expect(noon.sky).toBeGreaterThan(90);
+  await page.getByText('Set the time').click(); await page.getByRole('slider', { name: 'Time of day' }).fill('0'); await expect(page.locator('[data-lab=sky]')).toHaveText('00:00, clear');
+  await expect.poll(async () => (await pixels(page)).sky).toBeLessThan(noon.sky * .6);
+  for (const kind of ['cloudy', 'overcast', 'drizzle', 'rain', 'snow']) { await page.getByLabel('Weather').selectOption(kind); await expect.poll(() => page.evaluate(() => window.velohaze.st.weather.kind)).toBe(kind); expect((await pixels(page)).error).toBe(0); }
+});
+test('the top bar keeps to one line and off the numbers at any width', async ({ page }) => {
+  await page.goto('/?test');
+  for (const width of [375, 480, 634, 768, 820, 1024, 1180, 1440]) { await page.setViewportSize({ width, height: 866 }); const [t, r] = await Promise.all(['top', 'right'].map((id) => page.locator(`#${id}`).boundingBox())); expect(t.x >= 0 && t.x + t.width <= width && t.height < 60, `one line at ${width}`).toBe(true); expect(t.y + t.height <= r.y || t.x + t.width <= r.x || r.x + r.width <= t.x, `clear of the numbers at ${width}`).toBe(true); }
+});
+test('an ordinary ride follows the clock on this device', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 5, 15, 23, 30) }); await page.goto('/'); await page.clock.runFor(200);
+  const at = () => page.evaluate(() => ({ hour: window.velohaze.st.hour, dark: window.velohaze.st.light.dark })); const night = await at(); expect(night.hour).toBeCloseTo(23.5, 1); expect(night.dark).toBe(1);
+  await page.clock.setSystemTime(new Date(2026, 5, 15, 13, 0)); await page.clock.runFor(200); const day = await at(); expect(day.hour).toBeCloseTo(13, 1); expect(day.dark).toBe(0);
+});
+test('first person can be switched on and off, and is remembered', async ({ page }) => {
+  await page.goto('/?test'); const b = page.getByRole('button', { name: 'First person' }), on = () => page.evaluate(() => window.velohaze.st.first); expect(await on()).toBe(false);
+  await b.click(); await expect(b).toHaveAttribute('aria-pressed', 'true'); await expect.poll(on).toBe(true); expect((await pixels(page)).error).toBe(0);
+  await page.goto('/?test'); await expect.poll(on).toBe(true); await page.keyboard.press('v'); await expect.poll(on).toBe(false); await expect(b).toHaveAttribute('aria-pressed', 'false');
+});

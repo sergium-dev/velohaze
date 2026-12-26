@@ -10,6 +10,13 @@ npm start
 
 You need [Node](https://nodejs.org) 20 or newer, and nothing else. Open http://localhost:8421 in Chrome or Edge (they can connect to Bluetooth bikes). Other browsers can ride with the simulated bike.
 Without a bike: up and down arrows turn the knob, left and right change how fast you pedal, Esc pauses.
+Press V, or choose **First person**, to ride through the rider's eyes.
+
+## Light and weather
+
+- **Time of day** follows your device's clock: ride at night and it's night, with a moon, a headlight and fireflies. Sunrise and sunset are estimated from the date and time zone, so no location is asked for; they can be an hour or so out.
+- **Weather** starts at random and drifts every few minutes between clear, cloudy, overcast, drizzle and rain. In winter, rain is often snow. It changes how the ride looks and sounds, not the physics.
+- Mist isn't weather: it always tells you how well the knob matches the land.
 
 ## Test ride: try it without a bike
 
@@ -18,7 +25,7 @@ Choose **Test ride** in the menu, or open http://localhost:8421/?test to start i
 - **Who turns the knob:** you, a quick rider who follows every change, or a late one who loses the haze.
 - **Time:** from a quarter speed to 16 times faster.
 - **Place:** drag along the route, or jump to the next climb, descent or gravel, the steepest parts, or just before the finish.
-- **Power** and **haze:** leave them to the game, or set them yourself.
+- **Power**, **haze**, **time of day** and **weather:** leave them to the game, or set them yourself. `?hour=21&weather=rain` in the address does the same.
 - **What the physics is doing:** the speed you would settle at on this slope, and the watts going to or coming from your legs, the hill, the tyres and the air.
 - **What the game is doing:** whether the knob matches, whether the haze is clearing or closing in, and the frame rate.
 
@@ -30,9 +37,10 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage.
 - `src/world.js`: route, speed physics and knob rules
 - `src/gpx.js`: turns a GPX file into a route
 - `src/lab.js`: the test ride's controls
-- `src/render.js`: the world, drawn in WebGL2 at about 270 lines and scaled up
+- `src/sky.js`: sunrise and sunset, the colours of the light, and the weather
+- `src/render.js`: the world, drawn in WebGL2 at about 270 lines and scaled up. Tree shadows are drawn once per 100 m of road, not every frame.
 - `src/compose.js`: writes the music bar by bar, following set rules and chance
-- `src/audio.js`: plays the music, wind, tyres, freewheel and birds, all synthesised
+- `src/audio.js`: plays the music, wind, rain, tyres, freewheel, birds and crickets, all synthesised
 - `src/bike.js`, `src/decode.js`: Bluetooth bikes and the simulated bike. Nothing is written to the bike.
 - `src/record.js`, `src/store.js`: one reading a second, saved every 5 seconds in the browser's own database
 - `src/place.js`: how far you have got on each route

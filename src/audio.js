@@ -14,7 +14,7 @@ export function createAudio(ctx = new AudioContext(), random = Math.random) {
   const rev = ctx.createConvolver(); rev.buffer = ir; rev.connect(gain(0.5, music)); const wet = gain(0.5, rev);
   const nb = ctx.createBuffer(1, rate * 3, rate); { const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = random() * 2 - 1; }
   const hiss = (type, f, q, to) => { const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = gain(0, to); s.buffer = nb; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; s.connect(b); b.connect(g); s.start(0, random() * 2); return { b, g }; };
-  const wind = hiss('bandpass', 380, 0.5, nature), tyre = hiss('bandpass', 1500, 0.8, nature), air = hiss('lowpass', 260, 0.3, nature), vinyl = hiss('highpass', 5200, 0.3, music);
+  const wind = hiss('bandpass', 380, 0.5, nature), tyre = hiss('bandpass', 1500, 0.8, nature), air = hiss('lowpass', 260, 0.3, nature), vinyl = hiss('highpass', 5200, 0.3, music), drops = hiss('highpass', 2600, 0.2, nature), patter = hiss('bandpass', 700, 0.4, nature);
 
   const env = (t, a, peak, d, to) => { const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); g.connect(to); return g; };
   const osc = (type, f, t, end, to, detune = 0) => { const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.detune.value = detune; o.connect(to); o.start(t); o.stop(end); return o; };
@@ -32,7 +32,7 @@ export function createAudio(ctx = new AudioContext(), random = Math.random) {
     hat(t, f, len, v) { burst(t, 0.03 + len * 0.025, 'highpass', 7200, v * 0.6, drums); },
   };
 
-  const S = { mode: 'off', flow: 0, cadence: 0, speed: 0, next: 0, bar: null, i: 0, barAt: 0, step: 0.2, compose: null, click: 0, bird: 0, on: false, played: 0 };
+  const S = { mode: 'off', flow: 0, cadence: 0, speed: 0, next: 0, bar: null, i: 0, barAt: 0, step: 0.2, compose: null, click: 0, bird: 0, on: false, played: 0, rain: 0, night: 0, cricket: 0 };
   function chirp(t) { // a short song made of a few gliding notes
     const base = 2300 + random() * 1900, n = 2 + Math.floor(random() * 5), pan = ctx.createStereoPanner(); pan.pan.value = random() * 1.6 - 0.8; pan.connect(nature); let u = t; const v = 0.02 + random() * 0.035;
     for (let i = 0; i < n; i++) { const d = 0.05 + random() * 0.09, o = osc('sine', base * (0.9 + random() * 0.3), u, u + d + 0.05, env(u, 0.01, v, d, pan)); o.frequency.exponentialRampToValueAtTime(base * (0.8 + random() * 0.5), u + d); u += d + 0.03 + random() * 0.09; }
@@ -52,7 +52,8 @@ export function createAudio(ctx = new AudioContext(), random = Math.random) {
     }
     if (S.mode !== 'off') {
       if (S.click < now) S.click = now; while (S.click < end) { if (S.cadence < 15 && S.speed > 1.5) burst(S.click, 0.012, 'highpass', 3600, 0.1, nature); S.click += clamp(0.42 / Math.max(S.speed, 1), 0.028, 0.3); }
-      if (S.bird < now) S.bird = now + random() * 2; while (S.bird < end) { if (random() < 0.35 + 0.6 * S.flow) chirp(S.bird); S.bird += 1.5 + random() * (9 - 5 * S.flow); }
+      if (S.cricket < now) S.cricket = now + random(); while (S.cricket < end) { if (S.night > 0.6 && S.rain < 0.2) for (let i = 0; i < 3; i++) osc('sine', 4350, S.cricket + i * 0.055, S.cricket + i * 0.055 + 0.05, env(S.cricket + i * 0.055, 0.008, 0.012, 0.035, nature)); S.cricket += 0.6 + random() * 0.7; }
+      if (S.bird < now) S.bird = now + random() * 2; while (S.bird < end) { if (random() < (0.35 + 0.6 * S.flow) * (1 - S.night) * (1 - 0.8 * S.rain)) chirp(S.bird); S.bird += 1.5 + random() * (9 - 5 * S.flow); }
     }
   }
   const glide = (p, v, s = 0.4) => p.setTargetAtTime(v, t0(), s);
@@ -62,7 +63,7 @@ export function createAudio(ctx = new AudioContext(), random = Math.random) {
     pause(p) { S.on = !p; glide(master.gain, p ? 0 : api.volume, 0.15); if (!p) S.barAt = t0() + 0.15; },
     volume: 0.8, setVolume(v) { api.volume = v; glide(master.gain, S.on ? v : 0, 0.05); },
     setMode(m) { S.mode = m; S.compose = GENRES[m] ? composer(m, random) : null; S.bar = null; S.barAt = t0() + 0.15; glide(vinyl.g.gain, m === 'lofi' ? 0.012 : 0); glide(music.gain, GENRES[m] ? 0.55 : 0, 0.2); glide(nature.gain, m === 'off' ? 0 : GENRES[m] ? 0.45 : 2, 0.2); },
-    update(flow, cadence, speed, gravel) { S.flow = flow; S.cadence = cadence; S.speed = speed; const v = speed / 28;
+    update(flow, cadence, speed, gravel, { rain = 0, night = 0 } = {}) { S.rain = rain; S.night = night; glide(drops.g.gain, rain * 0.16, 1); glide(patter.g.gain, rain * 0.22, 1); S.flow = flow; S.cadence = cadence; S.speed = speed; const v = speed / 28;
       glide(tone.frequency, 500 * 2 ** (flow * 4.6)); glide(air.g.gain, 0.12); glide(wind.g.gain, clamp(v * v * 0.9 + v * 0.12, 0, 0.7)); glide(wind.b.frequency, 300 + v * 700); glide(tyre.g.gain, clamp(v * (gravel ? 0.5 : 0.14), 0, 0.3)); glide(tyre.b.frequency, gravel ? 900 : 1700); },
     chime(up) { if (S.on && S.mode !== 'off') { const t = t0() + 0.02; for (const [i, m] of (up ? [72, 79] : [79, 72]).entries()) { const e = env(t + i * 0.16, 0.005, 0.12, 0.7, master); osc('sine', hz(m), t + i * 0.16, t + i * 0.16 + 0.9, e); } } },
   };

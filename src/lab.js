@@ -1,7 +1,9 @@
 // The test ride: try the riding, physics and haze without a bike. The rules at the top are plain functions; the panel below them only sets `lab`.
 import { forces, stepSpeed, clamp } from './world.js';
+import { WEATHERS } from './sky.js';
+export const clockText = (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
 
-export const newLab = () => ({ rider: 'me', watts: null, rate: 1, haze: null }); // null = leave it to the game
+export const newLab = () => ({ rider: 'me', watts: null, rate: 1, haze: null, hour: null, weather: null }); // null = leave it to the game
 const WAITS = { ready: 2.5, late: 14 }; // seconds after a change before the pretend rider turns the knob; the haze forgives the first 9
 export const riderTurns = (rider, since) => since > (WAITS[rider] ?? Infinity);
 
@@ -22,11 +24,12 @@ export function createLab(root, lab, { jump, look }) {
   const watts = (n) => `${n} W`, percent = (n) => `${n}% clear`;
   at('rider').onchange = (e) => { lab.rider = e.target.value; e.target.blur(); };
   for (const b of root.querySelectorAll('[data-rate]')) b.onclick = () => { lab.rate = Number(b.dataset.rate); for (const x of root.querySelectorAll('[data-rate]')) x.setAttribute('aria-pressed', String(x === b)); };
-  const byHand = (key, scale, show) => { // a tick box that takes over from the game, and the slider it unlocks
-    const box = at(`${key}On`), slider = at(key), sync = () => { slider.disabled = !box.checked; lab[key] = box.checked ? Number(slider.value) * scale : null; put(`${key}Out`, box.checked ? show(Number(slider.value)) : 'game decides'); };
+  const byHand = (key, scale, show, free = 'game decides') => { // a tick box that takes over from the game, and the slider it unlocks
+    const box = at(`${key}On`), slider = at(key), sync = () => { slider.disabled = !box.checked; lab[key] = box.checked ? Number(slider.value) * scale : null; put(`${key}Out`, box.checked ? show(Number(slider.value)) : free); };
     box.onchange = () => { if (box.checked) slider.value = Math.round(look()[key] / scale); sync(); }; slider.oninput = sync; sync();
   };
-  byHand('watts', 1, watts); byHand('haze', 0.01, percent);
+  byHand('watts', 1, watts); byHand('haze', 0.01, percent); byHand('hour', 0.25, (n) => clockText(n / 4), 'your clock');
+  for (const [k, x] of Object.entries(WEATHERS)) at('weather').append(new Option(x.name, k)); at('weather').onchange = (e) => { lab.weather = e.target.value || null; e.target.blur(); };
   at('place').oninput = (e) => jump(Number(e.target.value));
   for (const b of root.querySelectorAll('[data-spot]')) b.onclick = () => { const l = look(), s = findSpot(l.route, l.s, b.dataset.spot); if (s === null) put('note', b.dataset.spot.startsWith('steepest') ? 'This route has none.' : `No more ${b.dataset.spot === 'gravel' ? 'gravel' : `${b.dataset.spot}s`} ahead.`); else { put('note', ''); jump(s); } };
   root.addEventListener('click', (e) => { if (e.detail && root.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') document.activeElement.blur(); }); // after a mouse click the arrow keys go back to the knob
@@ -37,6 +40,7 @@ export function createLab(root, lab, { jump, look }) {
     put('settles', `${(end * 3.6).toFixed(1)} km/h`); put('legs', sign(f.push * l.v)); put('hill', sign(-f.hill * l.v)); put('rolling', sign(-f.roll * l.v)); put('air', sign(-f.air * l.v));
     put('fit', l.level === l.want ? 'matches' : `${Math.abs(l.level - l.want)} too ${l.level > l.want ? 'high' : 'low'}`);
     put('mood', `${Math.round(l.haze * 100)}% clear, ${lab.haze !== null ? 'held' : l.trend > 0 ? 'clearing' : l.trend < 0 ? 'closing in' : l.level !== l.want && l.since < 9 ? `forgiving for ${Math.ceil(clamp(9 - l.since, 0, 9))} s` : 'steady'}`);
+    put('sky', `${clockText(l.hour)}, ${WEATHERS[l.weather.kind].name.toLowerCase()}`);
     put('fps', `${Math.round(l.fps)} a second (${l.cost.toFixed(1)} ms)`);
   } };
 }

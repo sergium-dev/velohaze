@@ -7,13 +7,14 @@ import { saveRide, listRides, loadSamples, deleteRide, saveRoute, listRoutes, de
 import { FORMATS, fileName, slug } from './files.js';
 import { importGpx, trackRoute } from './gpx.js';
 import { newLab, riderTurns, createLab } from './lab.js';
+import { season, sunAt, hoursOf, lightFor, newWeather, settle, stepWeather, WEATHERS } from './sky.js';
 import { getPlace, setPlace, addRide, nowhere } from './place.js';
 const $ = (id) => document.getElementById(id);
 const SOUNDS = { lofi: 'Lo-fi music', ambient: 'Ambient music', synthwave: 'Synthwave music', nature: 'Nature and bike only', off: 'Off' };
 const opts = new URLSearchParams(location.search); // for testing: ?test&ride=stage&at=40000&auto&flow=1
 
 let saved = {}; try { saved = JSON.parse(localStorage.velohaze || '{}'); } catch {}
-const save = () => { try { localStorage.velohaze = JSON.stringify({ route: route.kind, sound: $('sound').value, flat: $('flat').value, climb: $('climb').value, mass: $('mass').value }); } catch {} };
+const save = () => { try { localStorage.velohaze = JSON.stringify({ route: route.kind, sound: $('sound').value, flat: $('flat').value, climb: $('climb').value, mass: $('mass').value, first }); } catch {} };
 function addRow(k, r) {
   const l = document.createElement('label'); l.className = 'route'; l.innerHTML = '<input type="radio" name="route"><b></b><span></span><small></small>';
   l.children[0].value = k; l.children[1].textContent = r.name; l.children[2].textContent = r.km + ' km'; l.children[3].textContent = r.about; $('routes').append(l);
@@ -23,8 +24,9 @@ for (const id of ['sound', 'sound2']) for (const [k, v] of Object.entries(SOUNDS
 for (const k of ['flat', 'climb', 'mass']) if (saved[k]) $(k).value = saved[k];
 $('sound').value = SOUNDS[saved.sound] ? saved.sound : 'lofi';
 
+let first = opts.has('first') || !!saved.first; // riding in first person
 const shape = document.createElement('canvas');
-let view, audio = null, bike = null, route, cues, st, running = false, riding = false, last = 0, lock = null, cued = -1, uiAt = 0, frames = 0, rec = null, info = null, testing = false, trend = 0;
+let view, audio = null, bike = null, route, cues, st, running = false, riding = false, last = 0, lock = null, cued = -1, uiAt = 0, frames = 0, rec = null, info = null, testing = false, trend = 0, weather = null, year = null, yearAt = 0;
 const lab = newLab(), speedo = { at: 0, n: 0, cost: 0, fps: 0, each: 0 }; // a test ride: extra controls, and nothing about it is saved
 try { view = createRenderer($('view')); } catch (e) { $('msg').textContent = e.message; $('connect').disabled = $('connectAll').disabled = $('simulate').disabled = $('test').disabled = true; throw e; }
 
@@ -45,11 +47,11 @@ function reset(kind) {
   route = !route || route.kind !== kind ? build(kind) : route; view.setRoute(route);
   const flat = number('flat', 1, 20, 4); cues = makeCues(route, { flat, climb: Math.max(flat + 1, number('climb', 2, 24, 8)), max: bike ? bike.max : 11 });
   const from = placeOn(kind);
-  st = { s: opts.has('at') ? clamp(Number(opts.get('at')) || 0, 0, route.length - 50) : from ? from.s : 0, before: from || nowhere(), v: 0, u: 1.1, lean: 0, crank: 0, time: 0, light: 0, flow: 0.15, cues, cueI: 0, f: newFlow(), ride: 0, joules: 0, up: 0, down: 0, start: 0, power: 0 };
-  st.start = st.s; st.cueI = cueIndex(cues, st.s); st.f.cue = st.cueI; cued = -1; if (opts.has('flow')) st.f.flow = Number(opts.get('flow')); drawProfile();
+  st = { s: opts.has('at') ? clamp(Number(opts.get('at')) || 0, 0, route.length - 50) : from ? from.s : 0, before: from || nowhere(), v: 0, u: 1.1, lean: 0, crank: 0, time: 0, light: null, weather: null, flow: 0.15, cues, cueI: 0, f: newFlow(), ride: 0, joules: 0, up: 0, down: 0, start: 0, power: 0 };
+  weather = null; skies(0); st.start = st.s; st.cueI = cueIndex(cues, st.s); st.f.cue = st.cueI; cued = -1; if (opts.has('flow')) st.f.flow = Number(opts.get('flow')); drawProfile();
 }
 const pickRoute = () => document.querySelector('[name=route]:checked').value;
-const first = ROUTES[opts.get('ride')] ? opts.get('ride') : ROUTES[saved.route] ? saved.route : 'first'; document.querySelector(`[value=${first}]`).checked = true; reset(first);
+const begins = ROUTES[opts.get('ride')] ? opts.get('ride') : ROUTES[saved.route] ? saved.route : 'first'; document.querySelector(`[value=${begins}]`).checked = true; reset(begins);
 showPlaces(); $('routes').onchange = () => { $('goOn').checked = true; showPlaces(); reset(pickRoute()); }; $('where').onchange = () => reset(pickRoute());
 
 // Routes made from GPX files. They stay in this browser and are never uploaded anywhere.
@@ -77,11 +79,18 @@ $('forget').onclick = async () => {
   const kind = pickRoute(), b = $('forget'); if (b.textContent === 'Remove this route') { b.textContent = 'Remove it for good?'; return; }
   try { await deleteRoute(kind); setPlace(places, kind, null); const { name } = ROUTES[kind]; document.querySelector(`[value="${kind}"]`).parentNode.remove(); delete ROUTES[kind]; choose('first'); $('gpxMsg').textContent = `${name} removed. Rides you did on it are kept.`; } catch (e) { $('gpxMsg').textContent = `Couldn't remove the route: ${e.message}`; }
 };
-listRoutes().then((all) => { const before = pickRoute(); all.forEach(listRoute); const want = opts.get('ride') || saved.route; if (!riding && before === first && ROUTES[want]?.track) choose(want); else if (!riding) showPlaces(); }, (e) => { $('gpxMsg').textContent = `Your added routes can't be opened: ${e.message}`; });
+listRoutes().then((all) => { const before = pickRoute(); all.forEach(listRoute); const want = opts.get('ride') || saved.route; if (!riding && before === begins && ROUTES[want]?.track) choose(want); else if (!riding) showPlaces(); }, (e) => { $('gpxMsg').textContent = `Your added routes can't be opened: ${e.message}`; });
 
+// The sun follows this device's clock. The weather starts at random and drifts. A test ride, or ?hour=21&weather=rain, can hold either still.
+function heldHour() { if (testing && lab.hour !== null) return lab.hour; const h = opts.has('hour') ? Number(opts.get('hour')) : NaN; return h >= 0 && h <= 24 ? h : null; }
+function heldWeather() { return testing && lab.weather ? lab.weather : WEATHERS[opts.get('weather')] ? opts.get('weather') : null; }
+function skies(dt) {
+  const now = new Date(); if (!year || now - yearAt > 6e5) { year = season(now); yearAt = now; }
+  const held = heldWeather(); weather ||= newWeather(year.summer); if (held && weather.kind !== held) settle(Object.assign(weather, { kind: held })); if (!held) stepWeather(weather, dt, year.summer);
+  st.hour = heldHour() ?? hoursOf(now); st.weather = weather; st.light = lightFor(sunAt(st.hour, year), weather); st.first = first;
+}
 function step(dt) {
   st.time += dt; st.level = bike ? bike.level : null; const road = roadAt(route, st.s);
-  st.light = st.s / route.length;
   if (running) {
     if (testing) bike.watts = lab.watts;
     if (bike.simulated && riderTurns(testing ? lab.rider : opts.has('auto') ? 'ready' : 'me', st.f.since)) bike.level = cues[st.cueI].level;
@@ -125,17 +134,19 @@ function drawProfile() {
 function advance(dt) { // one frame of riding. A test ride can run fast or slow, in steps small enough to give the same ride.
   const total = dt * (testing ? lab.rate : 1), n = testing ? Math.ceil(total / 0.05) : 1;
   for (let i = 0; i < n && (!i || running); i++) step(total / n);
-  if (audio && running) audio.update(st.flow, bike.cadence, st.v, cues[st.cueI].surface === 'gravel');
+  if (audio && running) audio.update(st.flow, bike.cadence, st.v, cues[st.cueI].surface === 'gravel', { rain: st.weather.rain, night: st.light.dark });
 }
 function jump(s) { // test rides only: move along the route without it counting as riding
   if (!testing || st.over) return; const to = clamp(s, 0, route.length - 1); st.start += to - st.s; st.s = to; st.cueI = cueIndex(cues, to); st.f.cue = st.cueI; st.f.since = 0; cued = -1; hud(); panel.update();
 }
-const look = () => { const c = cues[st.cueI]; return { route, s: st.s, v: st.v, power: bike ? bike.power : 0, watts: bike ? bike.power : 0, grade: roadAt(route, st.s).grade, surface: c.surface, mass: number('mass', 30, 200, 75) + 10, level: bike ? bike.level : 4, want: c.level, haze: st.flow, trend, since: st.f.since, fps: speedo.fps, cost: speedo.each }; };
+const look = () => { const c = cues[st.cueI]; return { route, s: st.s, v: st.v, power: bike ? bike.power : 0, watts: bike ? bike.power : 0, grade: roadAt(route, st.s).grade, surface: c.surface, mass: number('mass', 30, 200, 75) + 10, level: bike ? bike.level : 4, want: c.level, haze: st.flow, hour: st.hour, weather: st.weather, trend, since: st.f.since, fps: speedo.fps, cost: speedo.each }; };
 const panel = createLab($('lab'), lab, { jump, look });
 function showLab(on) { $('lab').hidden = !on; $('hud').classList.toggle('panelled', on); $('labToggle').setAttribute('aria-expanded', String(on)); $('labToggle').textContent = on ? 'Hide controls' : 'Test controls'; }
 $('labToggle').onclick = () => showLab($('lab').hidden);
 
-function tick(now) { const dt = (now - last) / 1000; last = now; if (dt > 0 && dt < 5) advance(dt); else if (dt >= 5 && rec) rec.stop(); } // a longer gap means the computer slept
+function lookFrom(eyes) { first = eyes; $('eyes').setAttribute('aria-pressed', String(first)); save(); }
+$('eyes').onclick = () => lookFrom(!first); $('eyes').setAttribute('aria-pressed', String(first));
+function tick(now) { const dt = (now - last) / 1000; last = now; skies(riding && !running ? 0 : clamp(dt || 0, 0, 5)); if (dt > 0 && dt < 5) advance(dt); else if (dt >= 5 && rec) rec.stop(); } // a longer gap means the computer slept
 function frame(now) { requestAnimationFrame(frame); tick(now); const t = performance.now(); view.draw(st); frames++; speedo.n++; speedo.cost += performance.now() - t;
   if (now - speedo.at > 500) { speedo.fps = speedo.n * 1000 / (now - speedo.at); speedo.each = speedo.cost / speedo.n; speedo.at = now; speedo.n = speedo.cost = 0; if (testing) panel.update(); }
   if (riding && now - uiAt > 100) { uiAt = now; hud(); } }
@@ -212,7 +223,7 @@ $('sound').onchange = (e) => sound(e.target.value); $('sound2').onchange = (e) =
 $('sim').onclick = (e) => { const b = e.target.closest('button'); if (!b || !bike) return; if (b.dataset.turn) bike.turn(+b.dataset.turn); else bike.pace(+b.dataset.pace); hud(); };
 addEventListener('keydown', (e) => {
   if (!riding || /INPUT|SELECT/.test(e.target.tagName)) return;
-  const k = { ArrowUp: () => bike.turn(1), ArrowDown: () => bike.turn(-1), ArrowRight: () => bike.pace(5), ArrowLeft: () => bike.pace(-5), t: () => testing && showLab($('lab').hidden), Escape: () => (running ? pause() : $('resume').hidden || resume()) }[e.key]; if (k && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); k(); hud(); }
+  const k = { ArrowUp: () => bike.turn(1), ArrowDown: () => bike.turn(-1), ArrowRight: () => bike.pace(5), ArrowLeft: () => bike.pace(-5), t: () => testing && showLab($('lab').hidden), v: () => lookFrom(!first), Escape: () => (running ? pause() : $('resume').hidden || resume()) }[e.key]; if (k && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); k(); hud(); }
 });
 window.velohaze = { get st() { return st; }, get bike() { return bike; }, get audio() { return audio; }, get rec() { return rec; }, get frames() { return frames; }, lab, look, jump, view, step }; // for testing
 if (opts.has('test')) begin(simulatedBike(), true);

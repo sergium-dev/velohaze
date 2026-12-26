@@ -258,13 +258,13 @@ export function createRenderer(canvas) {
     if (Math.abs(R.length - st.s) < 500) { roadAt(R, R.length, B); const rx = Math.cos(B.heading), rz = Math.sin(B.heading), p = (x, y) => [B.x + rx * x - cam.x, B.y + y - cam.y, B.z + rz * x - cam.z]; for (const x of [-4, 4]) bar(p(x, -.4), p(x, 5.5), .3, .3, [.94, .9, .8]); for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) bar(p(-4 + i * .5, 5.25 + j * .5), p(-3.5 + i * .5, 5.25 + j * .5), .1, .5, (i + j) % 2 ? [.94, .9, .8] : [.15, .14, .2], .4); }
   }
 
-  function draw(st) { // st.light comes from sky.js, st.weather too, st.first = first-person view
+  function draw(st) { // st.light comes from sky.js, st.weather too, st.first = first-person view, st.pan = how far to slide the picture right (1 = half its width)
     resize(); const s = st.s, L = st.light, w = st.weather, haze = 1 - st.flow, own = !!st.first; roadAt(R, s, A); roadAt(R, Math.max(0, s - 4.6), B); roadAt(R, s + 13, C); const me = frameOf(st);
     let T, ty;
     if (own) { const at = (i) => me.f[i] * -.38 + me.up[i] * (1.5 + Math.sin(st.crank * 2) * .004); cam.x = A.x + me.r0[0] * st.u + at(0); cam.y = A.y + at(1); cam.z = A.z + me.r0[2] * st.u + at(2); T = [C.x + Math.cos(C.heading) * st.u * .7 - cam.x, C.y - .35 - cam.y, C.z + Math.sin(C.heading) * st.u * .7 - cam.z]; ty = Math.tan((66 + Math.min(st.v, 28) * .4) * Math.PI / 360); }
     else { const back = s < 4.6 ? 4.6 - s : 0; cam.x = B.x - Math.sin(B.heading) * back + Math.cos(B.heading) * st.u * .5; cam.z = B.z + Math.cos(B.heading) * back + Math.sin(B.heading) * st.u * .5; cam.y = Math.max(B.y, A.y - 1.2) + 2.05; T = [C.x + Math.cos(C.heading) * st.u * .4 - cam.x, C.y + 1.5 - cam.y, C.z + Math.sin(C.heading) * st.u * .4 - cam.z]; ty = Math.tan((56 + Math.min(st.v, 28) * .55) * Math.PI / 360); }
-    const ex = cam.x, ey = cam.y, ez = cam.z, F = norm(T), Rt = norm(cross(F, [st.lean * (own ? .4 : .25) * Math.cos(A.heading), 1, st.lean * (own ? .4 : .25) * Math.sin(A.heading)])), U = cross(Rt, F), tx = ty * W / Hh, n = .12, f = 1400;
-    const VP = new Float32Array([Rt[0] / tx, U[0] / ty, F[0] * (f + n) / (f - n), F[0], Rt[1] / tx, U[1] / ty, F[1] * (f + n) / (f - n), F[1], Rt[2] / tx, U[2] / ty, F[2] * (f + n) / (f - n), F[2], 0, 0, -2 * f * n / (f - n), 0]);
+    const ex = cam.x, ey = cam.y, ez = cam.z, F = norm(T), Rt = norm(cross(F, [st.lean * (own ? .4 : .25) * Math.cos(A.heading), 1, st.lean * (own ? .4 : .25) * Math.sin(A.heading)])), U = cross(Rt, F), tx = ty * W / Hh, n = .12, f = 1400, pan = st.pan || 0;
+    const VP = new Float32Array([Rt[0] / tx + pan * F[0], U[0] / ty, F[0] * (f + n) / (f - n), F[0], Rt[1] / tx + pan * F[1], U[1] / ty, F[1] * (f + n) / (f - n), F[1], Rt[2] / tx + pan * F[2], U[2] / ty, F[2] * (f + n) / (f - n), F[2], 0, 0, -2 * f * n / (f - n), 0]);
     const bright = 1 - .74 * L.dark, grey = [.64 * bright, .63 * bright, .68 * bright], veil = (c, k, by) => c.map((x, j) => mix(x, grey[j] * k, haze * by)), glowing = L.clear * (1 - .75 * haze) * (L.night > .5 ? .4 : 1);
     KEY = L.key; const o = [A.x + me.r0[0] * st.u - ex, A.y - ey, A.z + me.r0[2] * st.u - ez], shadow = L.shadow * (1 - .8 * haze) * .94;
     const all = { uVP: VP, uHor: veil(L.hor, .95, .55), uZen: veil(L.zen, .8, .6), uFar: veil(L.far, .8, .5), uSun: L.sun, uAmb: L.amb, uGnd: L.gnd, uDir: L.disc, uKey: KEY, uDisc: L.night > .5 ? [.88, .92, 1] : [1, .97, .9].map((x, j) => mix(x, L.sun[j], .3)), uLamp: [0, 1, 2].map((j) => o[j] + me.f[j] * .6 + me.up[j] * .9), uFwd: norm([0, 1, 2].map((j) => me.f[j] - me.up0[j] * .07)),
@@ -297,7 +297,7 @@ export function createRenderer(canvas) {
       const k = KEY[1] * STYLE.WRAP + 1 - STYLE.WRAP, tint = L.amb.map((a, j) => mix(1, a / (a + L.sun[j] * k * STYLE.KEY * (1 - .7 * haze)), shadow * (1 - under)));
       u = env('under'); gl.uniform3fv(u.uLean, KEY); gl.uniform3fv(u.uRoad, o); gl.uniform3fv(u.uUp, me.up0); gl.uniform3fv(u.uTint, tint); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR); gl.depthMask(false);
       gl.bindVertexArray(barVAO); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, riders); gl.disable(gl.STENCIL_TEST); gl.disable(gl.BLEND); gl.depthMask(true); }
-    u = env('sky'); gl.depthFunc(gl.LEQUAL); gl.uniform3fv(u.uX, Rt); gl.uniform3fv(u.uY, U); gl.uniform3fv(u.uZ, F); gl.uniform2f(u.uTan, tx, ty); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
+    u = env('sky'); gl.depthFunc(gl.LEQUAL); gl.uniform3fv(u.uX, Rt); gl.uniform3fv(u.uY, U); gl.uniform3fv(u.uZ, F.map((x, j) => x - Rt[j] * tx * pan)); gl.uniform2f(u.uTan, tx, ty); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthFunc(gl.LESS);
     gl.enable(gl.BLEND); gl.depthMask(false);
     u = env('glow'); gl.blendFunc(gl.ONE, gl.ONE); gl.uniform1f(u.uH, Hh / ty / 2); gl.bindVertexArray(glowVAO); gl.drawArrays(gl.POINTS, 0, ng);
     for (const [how, snowy, speed, many] of [[w.rain, 0, 10, 460], [w.snow, 1, 1.4, 620]]) if (how > .02) {
@@ -305,7 +305,7 @@ export function createRenderer(canvas) {
       gl.bindVertexArray(empty); gl.drawArrays(snowy ? gl.POINTS : gl.LINES, 0, Math.round(many * how) * (snowy ? 1 : 2)); }
     gl.depthMask(true); gl.disable(gl.BLEND);
     // the finished picture, with sunbeams
-    const ahead = dot(L.disc, F), on = (a, t) => dot(L.disc, a) / Math.max(ahead, .01) / t * .5 + .5, sunX = on(Rt, tx);
+    const ahead = dot(L.disc, F), on = (a, t) => dot(L.disc, a) / Math.max(ahead, .01) / t * .5 + .5, sunX = on(Rt, tx) + pan / 2;
     gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, null); u = env('post'); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform3f(u.uSunAt, sunX, on(U, ty), smooth(.1, .5, ahead) * (1 - smooth(.6, 1.1, Math.abs(sunX - .5))) * st.flow * glowing); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
   return { draw, setRoute, gl, info: () => ({ w: W, h: Hh, chunks: chunks.size, plants: [...chunks.values()].reduce((a, c) => a + c.plants.reduce((x, p) => x + p.n, 0), 0), error: gl.getError() }) };

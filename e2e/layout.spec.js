@@ -1,0 +1,58 @@
+import { test, expect, state } from './helpers.js';
+const SIZES = [[1280, 800], [1440, 900], [1920, 1080], [1180, 820], [1080, 810], [1024, 768], [900, 640], [821, 1100], [820, 1180], [768, 1024], [634, 866], [560, 800], [430, 932], [390, 844], [375, 667], [844, 390]];
+const noWorld = (page) => page.evaluate(() => { window.velohaze.view.draw = () => {}; }); // only the layout is measured, and drawing big windows without a GPU is slow
+// which visible parts of the ride's display overlap, or leave the window. The banner is shown with its longest text.
+const clashes = (page) => page.evaluate(() => {
+  const cue = document.getElementById('cue'), was = cue.hidden; cue.hidden = false; cue.children[0].textContent = 'Turn down to 11'; cue.children[1].textContent = 'in 105 m, gravel ahead';
+  const seen = ['cue', 'top', 'lab', 'knob', 'left', 'routeHud'].map((id) => [id, document.getElementById(id)]).filter(([, e]) => e.checkVisibility({ visibilityProperty: true })).map(([id, e]) => [id, e.getBoundingClientRect()]), bad = [];
+  for (const [id, r] of seen) { if (r.left < 0 || r.top < 0 || r.right > innerWidth + .5 || r.bottom > innerHeight + .5) bad.push(`${id} leaves the window`); for (const [other, q] of seen) if (id < other && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) bad.push(`${id} over ${other}`); }
+  const top = document.getElementById('top'), end = top.lastElementChild.getBoundingClientRect(); if (end.right > innerWidth || top.offsetHeight !== 44) bad.push('top bar does not fit'); cue.hidden = was; return bad;
+});
+
+test('the display never overlaps itself, at any window size, with test controls open or closed', async ({ page }) => {
+  await page.goto('/?test'); await noWorld(page); const all = {};
+  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const open of [true, false]) { if (await page.locator('#lab').isVisible() !== open) await page.locator('#labToggle').click(); const bad = await clashes(page); if (bad.length) all[`${width}x${height} ${open ? 'open' : 'closed'}`] = bad; } }
+  expect(all).toEqual({});
+});
+test('an ordinary ride fits too, with every sound', async ({ page }) => {
+  await page.goto('/'); await page.locator('#simulate').click(); await noWorld(page); const all = {};
+  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); const bad = await clashes(page); if (bad.length) all[`${width}x${height}`] = bad; }
+  await page.setViewportSize({ width: 390, height: 844 }); for (const mode of ['lofi', 'ambient', 'synthwave', 'nature', 'off']) { await page.locator('#sound2').selectOption(mode); const bad = await clashes(page); if (bad.length) all[mode] = bad; }
+  expect(all).toEqual({});
+});
+test('pausing puts the ride display away, and going on brings it back', async ({ page }) => {
+  await page.goto('/?test'); const { level } = await state(page); await page.getByRole('button', { name: 'Pause' }).click(); await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible(); await expect(page.locator('#hud')).toBeHidden();
+  await page.keyboard.press('ArrowUp'); expect((await state(page)).level).toBe(level); // the knob is out of reach while paused
+  await page.getByRole('button', { name: 'Keep riding' }).click(); await expect(page.locator('#hud')).toBeVisible(); await expect(page.getByRole('button', { name: 'Pause' })).toBeFocused(); await page.keyboard.press('ArrowUp'); expect((await state(page)).level).toBe(level + 1);
+  await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'End test ride' }).click(); await expect(page.getByRole('dialog', { name: 'Ride ended' })).toBeVisible(); await expect(page.locator('#hud')).toBeHidden();
+  await page.getByRole('button', { name: 'Back to menu' }).click(); await page.locator('#simulate').click(); await expect(page.locator('#hud')).toBeVisible(); await page.getByRole('button', { name: 'Knob +' }).click();
+});
+test('every way to start a ride is in view without scrolling', async ({ page, browserName }) => {
+  await page.goto('/');
+  for (const [width, height] of [[1280, 800], [1280, 700], [1024, 768], [390, 844]]) { await page.setViewportSize({ width, height }); for (const id of ['connect', 'connectAll', 'simulate', 'test', ...(browserName === 'webkit' ? ['msg'] : [])]) await expect(page.locator(`#${id}`), `${id} at ${width}x${height}`).toBeInViewport({ ratio: 1 }); }
+  if (browserName === 'webkit') await expect(page.locator('#msg')).toContainText('Chrome or Edge');
+});
+test('the rider stands clear of the menu, and in the middle once riding', async ({ page }) => {
+  await page.goto('/'); const pan = () => page.evaluate(() => window.velohaze.st.pan * innerWidth / 2); await expect.poll(pan).toBeCloseTo(200, 0);
+  await page.locator('#simulate').click(); await expect.poll(pan).toBe(0); await page.setViewportSize({ width: 390, height: 844 }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); expect(await pan()).toBe(0);
+});
+test('the numbers stay readable over a white sky, and dragging does not select them', async ({ page }) => {
+  await page.goto('/?test');
+  const seen = await page.evaluate(() => ['left', 'routeHud'].flatMap((id) => [...document.getElementById(id).querySelectorAll('span')].map((e) => {
+    const nums = (c) => c.match(/[\d.]+/g).map(Number), [r, g, b, a = 1] = nums(getComputedStyle(document.getElementById(id)).backgroundColor), lum = (c) => c.map((x) => x / 255).map((x) => (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)).reduce((n, x, i) => n + x * [.2126, .7152, .0722][i], 0);
+    const back = lum([r, g, b].map((x) => x * a + 255 * (1 - a))), ink = lum(nums(getComputedStyle(e).color).slice(0, 3)); return (ink + .05) / (back + .05); }))); // white is brighter than snow or sky ever gets
+  expect(Math.min(...seen)).toBeGreaterThan(4.5);
+  const box = await page.locator('#left').boundingBox(); await page.mouse.move(box.x + 5, box.y + 5); await page.mouse.down(); await page.mouse.move(box.x + 180, box.y + 120, { steps: 4 }); await page.mouse.up(); expect(await page.evaluate(() => String(getSelection()))).toBe('');
+});
+test('the test controls fit at 1280 by 800, and the banner is centred once they are closed', async ({ page }) => {
+  await page.goto('/?test'); expect(await page.locator('#lab').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
+  await page.getByText('Diagnostics').click(); await expect(page.locator('[data-lab=fps]')).toBeVisible(); await page.locator('#labToggle').click(); await expect(page.locator('#labToggle')).toHaveText('Test controls');
+  const middle = await page.evaluate(() => { const c = document.getElementById('cue'); c.hidden = false; const r = c.getBoundingClientRect(); return r.left + r.width / 2; }); expect(middle).toBeCloseTo(640, 0);
+  await page.setViewportSize({ width: 390, height: 844 }); await expect(page.locator('#labToggle span')).toBeHidden(); await page.locator('#labToggle').click(); await expect(page.locator('#labToggle span')).toBeHidden(); await expect(page.locator('#labToggle b')).toHaveText('Hide');
+});
+test('bikes with many levels keep the knob box small', async ({ page }) => {
+  await page.goto('/'); await page.locator('#simulate').click();
+  for (const max of [8, 11, 16, 24, 100]) { await page.evaluate((n) => { window.velohaze.bike.max = n; window.velohaze.bike.level = n / 2; }, max); await expect(page.locator('#cells')).toHaveAttribute('data-n', String(max)); await expect(page.locator('#cells i')).toHaveCount(max > 16 ? 2 : max);
+    const [k, c] = await page.evaluate(() => ['knob', 'cells'].map((id) => document.getElementById(id)).map((e) => ({ w: e.offsetWidth, over: e.scrollWidth - e.clientWidth }))); expect(k.w).toBeLessThanOrEqual(320); expect(k.over).toBeLessThanOrEqual(0); expect(c.over).toBeLessThanOrEqual(5); }
+  await expect.poll(() => page.locator('#cells i.on').evaluate((e) => e.style.width)).toBe('50%');
+});

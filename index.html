@@ -12,10 +12,14 @@ html,body{margin:0;height:100%;overflow:hidden;background:#b9a3a0;color:var(--in
 [hidden]{display:none!important}
 button,select,input{font:inherit;color:var(--ink);background:rgba(251,241,223,.07);border:1px solid var(--line);border-radius:4px;min-height:44px;padding:8px 14px}
 button{cursor:pointer;font-weight:600}button:hover{background:rgba(251,241,223,.16)}
-button.main{background:var(--warm);border-color:var(--warm);color:var(--dark)}button.main:hover{background:#ffc67f}
+button:disabled{opacity:.45;cursor:default}button.main{background:var(--warm);border-color:var(--warm);color:var(--dark)}button.main:hover{background:#ffc67f}
 select option{color:#111;background:#fff}
 :focus-visible{outline:3px solid var(--cool);outline-offset:2px}
 .panel{position:fixed;left:0;top:0;bottom:0;width:min(500px,100%);overflow-y:auto;background:var(--panel);padding:max(32px,env(safe-area-inset-top)) 32px 32px}
+#menu{display:flex;flex-direction:column;overflow:hidden;padding:0}
+.scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding:max(24px,env(safe-area-inset-top)) 32px 12px}.scroll>p,.scroll fieldset{margin-bottom:16px}
+.foot{flex:none;border-top:1px solid var(--line);padding:16px 32px max(18px,env(safe-area-inset-bottom));display:grid;gap:10px}.foot .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}.foot button{padding-left:8px;padding-right:8px}
+button.link{background:none;border:0;min-height:32px;padding:2px 8px;justify-self:center;font-weight:400;text-decoration:underline;text-underline-offset:3px}button.link:hover{background:none;text-decoration-thickness:2px}
 h1{font-size:40px;line-height:1.1;margin:0 0 8px;letter-spacing:-.02em}h2{font-size:22px;margin:0 0 12px}
 .panel p{margin:0 0 20px;color:var(--dim);max-width:46ch}
 fieldset{border:0;padding:0;margin:0 0 22px}legend,.lab{font-weight:600;padding:0;margin-bottom:8px;display:block}
@@ -24,33 +28,39 @@ fieldset{border:0;padding:0;margin:0 0 22px}legend,.lab{font-weight:600;padding:
 .route input{min-height:0;width:18px;height:18px;margin:0;accent-color:var(--warm)}.route small{grid-column:2/4;color:var(--dim);font-size:14px}
 .nums{display:grid;grid-template-columns:1fr 84px;gap:8px 14px;align-items:center}.nums input{width:84px}
 .route b{overflow-wrap:anywhere;min-width:0}#routes{margin-bottom:8px}#own{margin-bottom:10px}.panel p#gpxMsg{color:var(--ink);margin:0 0 18px;overflow-wrap:anywhere}
-.go{display:flex;flex-wrap:wrap;gap:10px}#msg{min-height:24px;margin:14px 0 0!important;color:var(--ink)!important}
-#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 0 rgba(31,27,42,.75),0 0 12px rgba(31,27,42,.55)}
-#hud button,#hud select{pointer-events:auto;background:var(--panel);text-shadow:none}
-#cue{position:absolute;top:max(20px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);text-align:center;background:var(--panel);padding:12px 24px;border-radius:4px;text-shadow:none;min-width:270px}
+.go{display:flex;flex-wrap:wrap;gap:10px}.panel p#msg{margin:0;color:var(--ink)}.panel p#msg:empty{margin-bottom:-10px}
+#hud{position:fixed;inset:0;pointer-events:none;-webkit-user-select:none;user-select:none}#left,#routeHud,#lab,#stats{font-variant-numeric:tabular-nums}
+#hud button,#hud select{pointer-events:auto;background:var(--panel)}
+#cue{position:absolute;top:76px;left:50%;transform:translateX(-50%);text-align:center;background:var(--panel);padding:12px 24px;border-radius:4px;min-width:270px}
 #cue b{display:block;font-size:30px;line-height:1.2}#cue.up b{color:var(--warm)}#cue.down b{color:var(--cool)}#cue span{color:var(--dim)}
-#top{position:absolute;top:20px;right:20px;display:flex;gap:8px}#top button{white-space:nowrap;flex:none}#top select{min-width:0;flex:0 1 auto;text-overflow:ellipsis}#top [aria-pressed=true]{border-color:var(--warm);color:var(--warm)}
-#left{position:absolute;left:28px;bottom:74px}#right{position:absolute;left:28px;top:max(20px,env(safe-area-inset-top))}
+#top{position:absolute;top:20px;right:20px;height:44px;display:flex;gap:8px}#top>*{white-space:nowrap;height:44px}#top button{flex:none}#top select{min-width:0;flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}#top [aria-pressed=true]{border-color:var(--warm);color:var(--warm)}
+#left,#routeHud{position:absolute;left:20px;background:rgba(31,27,42,.72);border-radius:4px;padding:10px 16px}#left{bottom:74px;min-width:212px}#routeHud{top:max(20px,env(safe-area-inset-top))}
 .big{font-size:84px;font-weight:700;line-height:.95;letter-spacing:-.04em}.mid{font-size:34px;font-weight:700;line-height:1.2}
 .unit{font-size:16px;font-weight:400;letter-spacing:0;margin-left:6px;color:var(--ink)}
-#knob{position:absolute;right:28px;bottom:74px;text-align:center;background:var(--panel);padding:10px 16px 12px;border-radius:4px;text-shadow:none}
-#cells{display:flex;gap:5px;align-items:flex-end;height:48px;justify-content:center}
-#cells i{display:block;width:20px;background:rgba(251,241,223,.18);border-radius:2px;position:relative}
+#knob{position:absolute;right:28px;bottom:74px;text-align:center;background:var(--panel);padding:10px 16px 12px;border-radius:4px;max-width:320px}
+#cells{display:flex;gap:5px;align-items:flex-end;height:48px;justify-content:center;max-width:260px;margin:0 auto}
+#cells i{display:block;flex:0 1 20px;background:rgba(251,241,223,.18);border-radius:2px;position:relative}
 #cells i.on{background:var(--ink)}#cells i.want{outline:3px solid var(--warm);outline-offset:2px}#cells.ok i.on{background:var(--cool)}#cells.ok i.want{outline-color:var(--cool)}
+#cells.gauge{height:22px;margin:16px auto 14px;position:relative;background:rgba(251,241,223,.18);border-radius:2px}#cells.gauge i{position:absolute;left:0;top:0;bottom:0;border-radius:2px}#cells.gauge i.want{outline:0;width:6px;margin-left:-3px;top:-7px;bottom:-7px;background:var(--warm);box-shadow:0 0 0 2px var(--dark)}#cells.gauge.ok i.want{background:var(--cool)}
 #knobText{margin-top:8px;font-weight:600;min-width:232px}
 #sim{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}#sim button{padding:6px 10px;font-size:14px}
-#lab{position:absolute;right:20px;top:76px;width:300px;max-height:calc(100% - 144px);overflow-y:auto;pointer-events:auto;background:var(--panel);text-shadow:none;border-radius:4px;padding:10px 16px;font-size:14px;line-height:1.35}
-#hud.panelled #knob{left:200px;right:auto}#hud.test #cue{left:calc(50% - 160px)}#lab h3{font-size:14px;margin:10px 0 4px}#lab .row{display:flex;justify-content:space-between;gap:8px;align-items:center}#lab label{display:flex;gap:8px;align-items:center;min-height:28px}
+#lab{position:absolute;right:20px;top:76px;width:300px;max-height:calc(100% - 144px);overflow-y:auto;pointer-events:auto;background:var(--panel);border-radius:4px;padding:10px 16px;font-size:14px;line-height:1.35}
+#hud.panelled #knob{left:248px;right:auto}#hud.panelled #cue{left:calc(50% - 160px)}#lab h3{font-size:14px;margin:10px 0 4px}#lab .row{display:flex;justify-content:space-between;gap:8px;align-items:center}#lab label{display:flex;gap:8px;align-items:center;min-height:28px}
+#lab details{margin:8px 0 2px;padding:0 10px}#lab summary{min-height:32px;padding:5px 0;font-weight:600}#lab details dl{margin:0 0 8px}
 #lab .lab{margin:0}#lab button,#lab select{min-height:32px;padding:3px 8px;font-size:14px;width:100%}#lab input{min-height:0;padding:0;accent-color:var(--warm)}#lab input[type=range]{width:100%;height:24px;margin:0;display:block}#lab input[type=checkbox]{width:18px;height:18px;margin:0}#lab input:disabled{opacity:.35}
 #lab .grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}#lab .rates{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}#lab [aria-pressed=true]{background:var(--warm);border-color:var(--warm);color:var(--dark)}#lab output{color:var(--dim)}#lab dl{gap:1px 12px;margin:0}#lab p{margin:6px 0 0}#lab p:empty{display:none}
 #profile{position:absolute;left:28px;right:28px;bottom:16px;width:calc(100% - 56px);height:44px}
-#saved{margin:20px 0 16px}h3{font-size:16px;margin:0 0 10px}.panel p.hint{font-size:14px;margin:14px 0 0}#rides{margin-top:28px}
+#saved{margin:20px 0 16px}h3{font-size:16px;margin:0 0 10px}.panel p.hint{font-size:14px;margin:14px 0 0}.panel .foot p.hint{margin:0;max-width:none}#rides{margin-top:28px}.sound{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin-bottom:12px}.sound .lab{margin:0}#knobSet{margin-bottom:14px}#knobSet .nums{padding-bottom:14px}
 details{border:1px solid var(--line);border-radius:4px;margin-bottom:8px;padding:0 12px}summary{cursor:pointer;padding:10px 0;min-height:44px}summary b{margin-right:8px}summary span{display:block;color:var(--dim);font-size:14px}details dl{margin:8px 0 16px}details .go{margin-bottom:14px}#rideMsg{min-height:24px;overflow-wrap:anywhere}#saved{overflow-wrap:anywhere}
 dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{color:var(--dim)}dd{margin:0;font-weight:700;text-align:right}
-@media (max-width:820px),(max-height:560px){.big{font-size:52px}.mid{font-size:22px}#left{left:16px;bottom:66px}#right{left:16px;top:72px}#knob{right:16px;bottom:66px;padding:8px 10px}#cells i{width:12px}#cells{gap:4px;height:32px}#knobText{min-width:0;font-size:14px}#top{left:16px;right:16px;top:16px;justify-content:space-between}#cue{top:180px;min-width:0;width:max-content;max-width:calc(100% - 32px);padding:8px 16px}#cue b{font-size:22px}#lab{left:16px;right:16px;top:72px;width:auto;max-height:calc(100% - 150px)}#hud.panelled :is(#cue,#knob,#left,#right){visibility:hidden}}
-@media (max-width:1180px) and (min-width:821px){#hud.test #cue{top:150px}}@media (max-width:820px){#hud.test #cue{left:50%}}
-@media (min-width:621px) and (max-width:820px),(max-height:560px){#cue{top:72px}}
-@media (max-width:560px){#labToggle span{display:none}#top button{padding-left:10px;padding-right:10px}}
+@media (min-width:821px) and (min-height:700px){#hud.panelled #knob{left:20px;bottom:274px}}
+@media (min-width:821px) and (max-width:1180px){#hud.panelled #cue{top:180px}}
+@media (max-width:820px),(max-height:560px){.big{font-size:52px}.mid{font-size:22px}#left,#routeHud{left:16px;padding:6px 12px}#left{bottom:66px;min-width:142px}#routeHud{top:68px}#knob{right:16px;bottom:66px;padding:8px 10px}#cells{gap:4px;height:32px;max-width:200px}#cells i{flex-basis:12px}#cells.gauge{height:14px;width:180px;margin:9px auto}#knobText{min-width:0;font-size:14px}#top{left:16px;right:16px;top:16px;justify-content:space-between}#cue{top:176px;min-width:0;width:max-content;max-width:calc(100% - 32px);padding:8px 16px}#cue b{font-size:22px}#lab{left:16px;right:16px;top:68px;width:auto;max-height:calc(100% - 146px)}#hud.panelled :is(#cue,#knob,#left,#routeHud){visibility:hidden}}
+@media (min-width:621px) and (max-width:820px),(max-height:560px){#cue{top:68px}}
+@media (max-width:560px){.scroll{padding-left:20px;padding-right:20px}.foot{padding:12px 20px max(14px,env(safe-area-inset-bottom));gap:8px}#labToggle span{display:none}#top>*{font-size:14px;padding-left:9px;padding-right:9px}
+ /* with on-screen knob buttons: one low strip, so the road and rider stay in view */
+ #hud:has(#sim:not([hidden])) #knob{left:16px;max-width:none}#hud:has(#sim:not([hidden])) #left{bottom:208px}#sim{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}#sim button{padding:2px 4px;font-size:13px;line-height:1.2}}
+@media (max-height:560px){#menu{display:block;overflow-y:auto}.scroll{overflow:visible}}
 </style>
 </head>
 <body>
@@ -58,9 +68,9 @@ dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{c
 
 <div id="hud" hidden>
   <div id="cue" role="status" hidden><b></b><span></span></div>
-  <div id="top"><select id="sound2" aria-label="Sound"></select><button id="eyes" aria-pressed="false" title="Press V">First person</button><button id="labToggle" aria-expanded="false" aria-controls="lab" aria-label="Test controls" hidden>Test<span> controls</span></button><button id="pause">Pause</button></div>
+  <div id="top"><select id="sound2" aria-label="Sound"></select><button id="eyes" aria-pressed="false" title="Press V">First person</button><button id="labToggle" aria-expanded="false" aria-controls="lab" aria-label="Test controls" hidden><b>Test</b><span> controls</span></button><button id="pause">Pause</button></div>
   <div id="left"><div class="big"><span id="speed">0</span><span class="unit">km/h</span></div><div class="mid"><span id="power">0</span><span class="unit">W</span></div><div class="mid"><span id="cad">0</span><span class="unit">rpm</span></div></div>
-  <div id="right"><div class="mid"><span id="grade">0</span><span class="unit">% slope</span></div><div class="mid"><span id="dist">0.0</span><span class="unit" id="total">km</span></div><div class="mid"><span id="clock">0:00</span><span class="unit">time</span></div></div>
+  <div id="routeHud"><div class="mid"><span id="grade">0</span><span class="unit">% slope</span></div><div class="mid"><span id="dist">0.0</span><span class="unit" id="total">km</span></div><div class="mid"><span id="clock">0:00</span><span class="unit">time</span></div></div>
   <div id="knob"><div id="cells" aria-hidden="true"></div><div id="knobText"></div>
     <div id="sim" hidden><button data-turn="-1">Knob −</button><button data-turn="1">Knob +</button><button data-pace="-5" class="pace">Slower legs</button><button data-pace="5" class="pace">Faster legs</button></div></div>
   <section id="lab" aria-label="Test controls" hidden>
@@ -72,13 +82,14 @@ dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{c
     <div class="row"><label><input type="checkbox" data-lab="hazeOn">Set the haze</label><output data-lab="hazeOut"></output></div><input type="range" min="0" max="100" step="1" value="50" data-lab="haze" aria-label="How clear the haze is, in percent">
     <div class="row"><label><input type="checkbox" data-lab="hourOn">Set the time</label><output data-lab="hourOut"></output></div><input type="range" min="0" max="95" step="1" value="48" data-lab="hour" aria-label="Time of day">
     <div class="row"><label for="labWeather">Weather</label><select id="labWeather" data-lab="weather" style="width:auto"><option value="">Random</option></select></div>
-    <h3>What the physics is doing</h3><dl><dt>Would settle at</dt><dd data-lab="settles"></dd><dt>Your legs</dt><dd data-lab="legs"></dd><dt>Slope</dt><dd data-lab="hill"></dd><dt>Tyres</dt><dd data-lab="rolling"></dd><dt>Air</dt><dd data-lab="air"></dd></dl>
-    <h3>What the game is doing</h3><dl><dt>Knob</dt><dd data-lab="fit"></dd><dt>Haze</dt><dd data-lab="mood"></dd><dt>Sky</dt><dd data-lab="sky"></dd><dt>Frames</dt><dd data-lab="fps"></dd></dl>
+    <details><summary>Diagnostics</summary><h3>What the physics is doing</h3><dl><dt>Would settle at</dt><dd data-lab="settles"></dd><dt>Your legs</dt><dd data-lab="legs"></dd><dt>Slope</dt><dd data-lab="hill"></dd><dt>Tyres</dt><dd data-lab="rolling"></dd><dt>Air</dt><dd data-lab="air"></dd></dl>
+    <h3>What the game is doing</h3><dl><dt>Knob</dt><dd data-lab="fit"></dd><dt>Haze</dt><dd data-lab="mood"></dd><dt>Sky</dt><dd data-lab="sky"></dd><dt>Frames</dt><dd data-lab="fps"></dd></dl></details>
   </section>
   <canvas id="profile" aria-hidden="true"></canvas>
 </div>
 
 <main class="panel" id="menu">
+<div class="scroll">
   <h1>Velohaze</h1>
   <p>Turn your resistance knob to match the land. Get it right and the haze lifts.</p>
   <fieldset id="routes"><legend>Route</legend></fieldset>
@@ -87,16 +98,20 @@ dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{c
   <fieldset id="where" hidden><legend>Where to start</legend>
     <label class="route"><input type="radio" name="where" id="goOn" checked><b id="goOnText"></b></label>
     <label class="route"><input type="radio" name="where" id="again"><b>Start again from 0 km</b><small>Your saved place on this route is replaced</small></label></fieldset>
-  <fieldset><label class="lab" for="sound">Sound</label><select id="sound" style="width:100%"></select></fieldset>
-  <fieldset><legend>Your knob</legend>
-    <div class="nums"><label for="flat">Comfortable level on the flat</label><input id="flat" type="number" min="1" max="20" value="4"><label for="climb">Hard but doable on a climb</label><input id="climb" type="number" min="2" max="24" value="8"><label for="mass">Your weight in kg</label><input id="mass" type="number" min="30" max="200" value="75"></div></fieldset>
-  <div class="go"><button class="main" id="connect">Connect bike and ride</button><button id="connectAll">Not listed? Show all devices</button><button id="simulate">Ride without a bike</button><button id="test">Test ride</button></div>
-  <p class="hint">A test ride needs no bike. It adds controls for power, time, place and haze, and isn't saved.</p>
-  <p id="msg" role="status"></p>
+  <fieldset class="sound"><label class="lab" for="sound">Sound</label><select id="sound"></select></fieldset>
+  <details id="knobSet"><summary><b>Your knob</b><span id="knobSum"></span></summary><div class="nums"><label for="flat">Comfortable level on the flat</label><input id="flat" type="number" min="1" max="20" value="4"><label for="climb">Hard but doable on a climb</label><input id="climb" type="number" min="2" max="24" value="8"><label for="mass">Your weight in kg</label><input id="mass" type="number" min="30" max="200" value="75"></div></details>
   <section id="rides" hidden><h2>Your rides</h2><div id="rideList"></div><p id="rideMsg" role="status"></p><p class="hint">Rides are kept in this browser only. Download any you want to keep: clearing the browser's site data deletes them.</p></section>
+</div>
+<div class="foot">
+  <p id="msg" role="status"></p>
+  <button class="main" id="connect">Connect bike and ride</button>
+  <button class="link" id="connectAll">Not listed? Show all devices</button>
+  <div class="pair"><button id="simulate">Ride without a bike</button><button id="test">Test ride</button></div>
+  <p class="hint">Test rides add extra controls and aren't saved.</p>
+</div>
 </main>
 
-<section class="panel" id="done" hidden aria-labelledby="doneTitle"><h2 id="doneTitle">Paused</h2><dl id="stats"></dl><p id="whole" hidden></p><div class="go"><button class="main" id="resume">Keep riding</button><button id="quit">End ride</button></div>
+<section class="panel" id="done" role="dialog" aria-modal="true" hidden aria-labelledby="doneTitle"><h2 id="doneTitle">Paused</h2><dl id="stats"></dl><p id="whole" hidden></p><div class="go"><button class="main" id="resume">Keep riding</button><button id="quit">End ride</button></div>
 <p id="saved" role="status"></p><div id="files" hidden><h3>Download this ride</h3><div class="go" id="fileButtons"></div><p class="hint">FIT suits Garmin and most training apps. CSV suits spreadsheets and AI chats. GPX needs a location, so it uses a made-up one in the South Pacific.</p></div></section>
 <script type="module" src="src/main.js"></script>
 </body>

@@ -37,7 +37,7 @@ test('after using a slider with the mouse, the arrow keys still turn the knob', 
 
 test('nothing overlaps or runs off the screen @touch', async ({ page }) => {
   await page.goto('/?test&ride=stage'); await page.getByRole('button', { name: 'Next climb' }).click(); await expect(page.locator('#cue')).toBeVisible();
-  const { width, height } = page.viewportSize(), box = {}; for (const id of ['cue', 'top', 'lab', 'knob', 'left', 'right']) { box[id] = await page.locator(`#${id}`).boundingBox(); const b = box[id]; expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `${id} is on the screen`).toBe(true); }
+  const { width, height } = page.viewportSize(), box = {}; for (const id of ['cue', 'top', 'lab', 'knob', 'left', 'routeHud']) { box[id] = await page.locator(`#${id}`).boundingBox(); const b = box[id]; expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `${id} is on the screen`).toBe(true); }
   const ids = Object.keys(box); for (const a of ids) for (const b of ids) if (a < b) { const p = box[a], q = box[b]; expect(p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height, `${a} and ${b} overlap`).toBe(false); }
 });
 
@@ -54,7 +54,7 @@ test('the time of day and the weather can be set, and change the picture', async
 });
 test('the top bar keeps to one line and off the numbers at any width', async ({ page }) => {
   await page.goto('/?test');
-  for (const width of [375, 480, 634, 768, 820, 1024, 1180, 1440]) { await page.setViewportSize({ width, height: 866 }); const [t, r] = await Promise.all(['top', 'right'].map((id) => page.locator(`#${id}`).boundingBox())); expect(t.x >= 0 && t.x + t.width <= width && t.height < 60, `one line at ${width}`).toBe(true); expect(t.y + t.height <= r.y || t.x + t.width <= r.x || r.x + r.width <= t.x, `clear of the numbers at ${width}`).toBe(true); }
+  for (const width of [375, 480, 634, 768, 820, 1024, 1180, 1440]) { await page.setViewportSize({ width, height: 866 }); const [t, r] = await Promise.all(['top', 'routeHud'].map((id) => page.locator(`#${id}`).boundingBox())); expect(t.x >= 0 && t.x + t.width <= width && t.height < 60, `one line at ${width}`).toBe(true); expect(t.y + t.height <= r.y || t.x + t.width <= r.x || r.x + r.width <= t.x, `clear of the numbers at ${width}`).toBe(true); }
 });
 test('an ordinary ride follows the clock on this device', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 5, 15, 23, 30) }); await page.goto('/'); await page.clock.runFor(200);

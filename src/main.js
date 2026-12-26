@@ -10,7 +10,7 @@ import { newLab, riderTurns, createLab } from './lab.js';
 import { season, sunAt, hoursOf, lightFor, newWeather, settle, stepWeather, WEATHERS } from './sky.js';
 import { getPlace, setPlace, addRide, nowhere } from './place.js';
 const $ = (id) => document.getElementById(id);
-const SOUNDS = { lofi: 'Lo-fi music', ambient: 'Ambient music', synthwave: 'Synthwave music', nature: 'Nature and bike only', off: 'Off' };
+const SOUNDS = { lofi: 'Lo-fi music', ambient: 'Ambient music', synthwave: 'Synthwave music', nature: 'Nature and bike only', off: 'Off' }, SHORT = { lofi: 'Lo-fi', ambient: 'Ambient', synthwave: 'Synthwave', nature: 'Nature', off: 'Off' };
 const opts = new URLSearchParams(location.search); // for testing: ?test&ride=stage&at=40000&auto&flow=1
 
 let saved = {}; try { saved = JSON.parse(localStorage.velohaze || '{}'); } catch {}
@@ -20,7 +20,7 @@ function addRow(k, r) {
   l.children[0].value = k; l.children[1].textContent = r.name; l.children[2].textContent = r.km + ' km'; l.children[3].textContent = r.about; $('routes').append(l);
 }
 for (const [k, r] of Object.entries(ROUTES)) addRow(k, r);
-for (const id of ['sound', 'sound2']) for (const [k, v] of Object.entries(SOUNDS)) $(id).append(new Option(v, k));
+for (const [id, names] of [['sound', SOUNDS], ['sound2', SHORT]]) for (const [k, v] of Object.entries(names)) $(id).append(new Option(v, k));
 for (const k of ['flat', 'climb', 'mass']) if (saved[k]) $(k).value = saved[k];
 $('sound').value = SOUNDS[saved.sound] ? saved.sound : 'lofi';
 
@@ -31,6 +31,9 @@ const lab = newLab(), speedo = { at: 0, n: 0, cost: 0, fps: 0, each: 0 }; // a t
 try { view = createRenderer($('view')); } catch (e) { $('msg').textContent = e.message; $('connect').disabled = $('connectAll').disabled = $('simulate').disabled = $('test').disabled = true; throw e; }
 
 const number = (id, lo, hi, or) => { const v = Number($(id).value); return $(id).value !== '' && Number.isFinite(v) ? clamp(v, lo, hi) : or; };
+const knobs = () => { const flat = number('flat', 1, 20, 4); return { flat, climb: Math.max(flat + 1, number('climb', 2, 24, 8)) }; };
+const sumUp = () => { const { flat, climb } = knobs(); $('knobSum').textContent = `Level ${flat} on the flat, ${climb} on a climb. You weigh ${number('mass', 30, 200, 75)} kg.`; };
+sumUp(); $('knobSet').oninput = sumUp; $('knobSet').open = !saved.flat; // folded away once you have ridden
 let places; try { places = localStorage; } catch { places = { getItem: () => null, setItem() { throw new Error('blocked'); } }; }
 const keeps = () => !testing && !opts.has('at');
 const known = (kind) => (!keeps() ? null : getPlace(places, kind, ROUTES[kind].km * 1000)); // test rides and ?at= leave saved places alone
@@ -45,7 +48,7 @@ const build = (kind) => (ROUTES[kind].track ? trackRoute(kind, ROUTES[kind].trac
 const far = (m) => String(+(m / 1000).toFixed(1));
 function reset(kind) {
   route = !route || route.kind !== kind ? build(kind) : route; view.setRoute(route);
-  const flat = number('flat', 1, 20, 4); cues = makeCues(route, { flat, climb: Math.max(flat + 1, number('climb', 2, 24, 8)), max: bike ? bike.max : 11 });
+  cues = makeCues(route, { ...knobs(), max: bike ? bike.max : 11 });
   const from = placeOn(kind);
   st = { s: opts.has('at') ? clamp(Number(opts.get('at')) || 0, 0, route.length - 50) : from ? from.s : 0, before: from || nowhere(), v: 0, u: 1.1, lean: 0, crank: 0, time: 0, light: null, weather: null, flow: 0.15, cues, cueI: 0, f: newFlow(), ride: 0, joules: 0, up: 0, down: 0, start: 0, power: 0 };
   weather = null; skies(0); st.start = st.s; st.cueI = cueIndex(cues, st.s); st.f.cue = st.cueI; cued = -1; if (opts.has('flow')) st.f.flow = Number(opts.get('flow')); drawProfile();
@@ -115,8 +118,11 @@ function hud() {
   const g = roadAt(route, st.s).grade, now = cues[st.cueI], nx = cues[st.cueI + 1], want = now.level, lv = bike.level;
   put('speed', String(Math.round(st.v * 3.6))); put('power', String(Math.round(st.power))); put('cad', String(Math.round(bike.cadence)));
   put('grade', (Math.abs(g) < 0.05 ? 0 : g).toFixed(1)); put('dist', (st.s / 1000).toFixed(st.s < 1e5 ? 2 : 1)); put('total', `of ${far(route.length)} km`); put('clock', clock(st.ride));
-  const n = bike.max, el = $('cells'); if (el.children.length !== n) { el.textContent = ''; for (let i = 0; i < n; i++) { const c = document.createElement('i'); c.style.height = 30 + 70 * i / (n - 1) + '%'; el.append(c); } }
-  [...el.children].forEach((c, i) => { c.className = (lv !== null && i < lv ? 'on' : '') + (i + 1 === want ? ' want' : ''); }); el.className = lv === want ? 'ok' : '';
+  const n = bike.max, el = $('cells'), gauge = n > 16; // one bar per level, or a single gauge when there are too many levels to count
+  if (el.dataset.n !== String(n)) { el.dataset.n = n; el.replaceChildren(...Array.from({ length: gauge ? 2 : n }, (_, i) => { const c = document.createElement('i'); if (!gauge) c.style.height = 30 + 70 * i / (n - 1) + '%'; return c; })); }
+  if (gauge) { const [fill, mark] = el.children; fill.className = 'on'; fill.style.width = `${(lv ?? 0) / n * 100}%`; mark.className = 'want'; mark.style.left = `${want / n * 100}%`; }
+  else [...el.children].forEach((c, i) => { c.className = (lv !== null && i < lv ? 'on' : '') + (i + 1 === want ? ' want' : ''); });
+  el.className = (gauge ? 'gauge' : '') + (lv === want ? ' ok' : '');
   put('knobText', bike.lost ? 'Bike lost. Pause, stop, then reconnect' : !bike.connected ? 'Reconnecting…' : lv === null ? 'Tell me your level with − and +' : lv === want ? `Level ${lv}: just right` : `Level ${lv}, land wants ${want}`);
   // what to say at the top: the next change if it is close, otherwise a reminder if the knob is wrong
   const away = nx ? nx.s - st.s : 1e9, soon = nx && nx.s <= route.length && away / Math.max(st.v, 2.5) < 15, c = $('cue'); let to = null, sub = '';
@@ -141,13 +147,17 @@ function jump(s) { // test rides only: move along the route without it counting 
 }
 const look = () => { const c = cues[st.cueI]; return { route, s: st.s, v: st.v, power: bike ? bike.power : 0, watts: bike ? bike.power : 0, grade: roadAt(route, st.s).grade, surface: c.surface, mass: number('mass', 30, 200, 75) + 10, level: bike ? bike.level : 4, want: c.level, haze: st.flow, hour: st.hour, weather: st.weather, trend, since: st.f.since, fps: speedo.fps, cost: speedo.each }; };
 const panel = createLab($('lab'), lab, { jump, look });
-function showLab(on) { $('lab').hidden = !on; $('hud').classList.toggle('panelled', on); $('labToggle').setAttribute('aria-expanded', String(on)); $('labToggle').textContent = on ? 'Hide controls' : 'Test controls'; }
+function showLab(on) { $('lab').hidden = !on; $('hud').classList.toggle('panelled', on); $('labToggle').setAttribute('aria-expanded', String(on)); $('labToggle').firstChild.textContent = on ? 'Hide' : 'Test'; }
 $('labToggle').onclick = () => showLab($('lab').hidden);
 
 function lookFrom(eyes) { first = eyes; $('eyes').setAttribute('aria-pressed', String(first)); save(); }
 $('eyes').onclick = () => lookFrom(!first); $('eyes').setAttribute('aria-pressed', String(first));
 function tick(now) { const dt = (now - last) / 1000; last = now; skies(riding && !running ? 0 : clamp(dt || 0, 0, 5)); if (dt > 0 && dt < 5) advance(dt); else if (dt >= 5 && rec) rec.stop(); } // a longer gap means the computer slept
-function frame(now) { requestAnimationFrame(frame); tick(now); const t = performance.now(); view.draw(st); frames++; speedo.n++; speedo.cost += performance.now() - t;
+const calm = matchMedia('(prefers-reduced-motion: reduce)'); let pan = null;
+function aside(dt) { // 0 = centred. A panel covers the left on wide windows, so the rider moves to the middle of what is left
+  const to = innerWidth > 820 && !($('menu').hidden && $('done').hidden) ? 400 / innerWidth : 0; pan = pan === null || calm.matches ? to : pan + (to - pan) * Math.min(1, dt * 5); return Math.abs(pan) < 1e-3 ? 0 : pan;
+}
+function frame(now) { requestAnimationFrame(frame); const gap = clamp((now - last) / 1000 || 0, 0, 1); tick(now); st.pan = aside(gap); const t = performance.now(); view.draw(st); frames++; speedo.n++; speedo.cost += performance.now() - t;
   if (now - speedo.at > 500) { speedo.fps = speedo.n * 1000 / (now - speedo.at); speedo.each = speedo.cost / speedo.n; speedo.at = now; speedo.n = speedo.cost = 0; if (testing) panel.update(); }
   if (riding && now - uiAt > 100) { uiAt = now; hud(); } }
 // Keep riding and recording when the window is hidden. Browsers slow a hidden page's own timers to one a minute, but not a worker's.
@@ -162,7 +172,7 @@ addEventListener('pagehide', () => rec?.save());
 function sound(mode) { $('sound').value = $('sound2').value = mode; if (audio) audio.setMode(mode); save(); }
 function begin(b, test = false) {
   bike = b; testing = test; $('labToggle').hidden = !test; $('hud').classList.toggle('test', test); showLab(test && innerWidth > 820); reset(pickRoute()); save(); if (!audio) audio = createAudio(); audio.start(); sound($('sound').value);
-  $('menu').hidden = true; $('hud').hidden = false; $('sim').hidden = b.sendsLevel && !b.simulated; for (const x of document.querySelectorAll('.pace')) x.hidden = !b.simulated;
+  $('menu').hidden = true; showHud(true); $('sim').hidden = b.sendsLevel && !b.simulated; for (const x of document.querySelectorAll('.pace')) x.hidden = !b.simulated;
   record(); riding = running = true; awake(true); hud();
   if (!b.simulated) setTimeout(() => { if (bike === b) $('sim').hidden = b.sendsLevel; }, 5000);
 }
@@ -179,7 +189,10 @@ function fillStats(dl, t) {
   dl.textContent = '';
   for (const [k, v] of [['Distance', (t.distance / 1000).toFixed(2) + ' km'], ['Riding time', clock(t.time)], ['Climbed', Math.round(t.up) + ' m'], ['Average power', (t.time ? Math.round(t.joules / t.time) : 0) + ' W'], ['Knob matched the land', (t.distance > 1 ? Math.round(t.matched / t.distance * 100) : 0) + '% of the way']]) { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; dl.append(a, b); }
 }
+let cameFrom = null; // where the keyboard was before pausing
+const showHud = (on) => { $('hud').hidden = $('hud').inert = !on; };
 function stats(title, over) {
+  if ($('done').hidden) cameFrom = document.activeElement; showHud(false);
   running = false; audio.pause(true); awake(false); $('cue').hidden = true; $('doneTitle').textContent = title; $('resume').hidden = over; $('quit').textContent = over ? 'Back to menu' : testing ? 'End test ride' : 'Stop for today';
   fillStats($('stats'), { distance: st.s - st.start, time: st.ride, joules: st.joules, up: st.up, matched: st.f.clear });
   $('files').hidden = true; $('saved').textContent = ''; rec.stop(); const r = rec, about = info, my = st, now = r.save(), all = addRide(my.before, my);
@@ -189,7 +202,7 @@ function stats(title, over) {
     $('files').hidden = !over || !r.worthKeeping; if (!$('files').hidden) $('fileButtons').replaceChildren(...fileButtons(async () => ({ ...about(), samples: r.samples }), $('saved'))); });
   $('done').hidden = false; (over ? $('quit') : $('resume')).focus();
 }
-const finish = () => stats('You made it', true), pause = () => { if (running) stats('Paused', false); }, resume = () => { $('done').hidden = true; running = true; audio.pause(false); awake(true); };
+const finish = () => stats('You made it', true), pause = () => { if (running) stats('Paused', false); }, resume = () => { $('done').hidden = true; showHud(true); hud(); (cameFrom?.isConnected && cameFrom !== document.body ? cameFrom : $('pause')).focus(); /* Safari doesn't focus a clicked button */ running = true; audio.pause(false); awake(true); };
 
 function fileButtons(getRide, say) {
   return Object.entries(FORMATS).map(([kind, f]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = f.name; b.setAttribute('aria-label', `Download ${f.name}`);
@@ -209,7 +222,7 @@ async function showRides() {
 }
 showRides();
 $('pause').onclick = pause; $('resume').onclick = resume;
-$('quit').onclick = () => { if (!$('resume').hidden) { stats('Ride ended', true); return; } bike.stop(); bike = null; rec = null; testing = false; showLab(false); $('rideMsg').textContent = ''; showRides(); riding = running = false; $('done').hidden = true; $('hud').hidden = true; $('menu').hidden = false; $('msg').textContent = ''; $('goOn').checked = true; showPlaces(); reset(pickRoute()); };
+$('quit').onclick = () => { if (!$('resume').hidden) { stats('Ride ended', true); return; } bike.stop(); bike = null; rec = null; testing = false; showLab(false); $('rideMsg').textContent = ''; showRides(); riding = running = false; $('done').hidden = true; showHud(false); $('menu').hidden = false; sumUp(); $('knobSet').open = false; $('msg').textContent = ''; $('goOn').checked = true; showPlaces(); reset(pickRoute()); };
 $('simulate').onclick = () => begin(simulatedBike()); $('test').onclick = () => begin(simulatedBike(), true);
 async function connect(all) {
   if (!audio) audio = createAudio(); // made now, while the click still counts as permission to play sound
@@ -223,7 +236,7 @@ $('sound').onchange = (e) => sound(e.target.value); $('sound2').onchange = (e) =
 $('sim').onclick = (e) => { const b = e.target.closest('button'); if (!b || !bike) return; if (b.dataset.turn) bike.turn(+b.dataset.turn); else bike.pace(+b.dataset.pace); hud(); };
 addEventListener('keydown', (e) => {
   if (!riding || /INPUT|SELECT/.test(e.target.tagName)) return;
-  const k = { ArrowUp: () => bike.turn(1), ArrowDown: () => bike.turn(-1), ArrowRight: () => bike.pace(5), ArrowLeft: () => bike.pace(-5), t: () => testing && showLab($('lab').hidden), v: () => lookFrom(!first), Escape: () => (running ? pause() : $('resume').hidden || resume()) }[e.key]; if (k && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); k(); hud(); }
+  const k = { ArrowUp: () => bike.turn(1), ArrowDown: () => bike.turn(-1), ArrowRight: () => bike.pace(5), ArrowLeft: () => bike.pace(-5), t: () => testing && showLab($('lab').hidden), v: () => lookFrom(!first), Escape: () => (running ? pause() : $('resume').hidden || resume()) }[e.key]; if (k && (running || e.key === 'Escape') && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); k(); hud(); }
 });
 window.velohaze = { get st() { return st; }, get bike() { return bike; }, get audio() { return audio; }, get rec() { return rec; }, get frames() { return frames; }, lab, look, jump, view, step }; // for testing
 if (opts.has('test')) begin(simulatedBike(), true);

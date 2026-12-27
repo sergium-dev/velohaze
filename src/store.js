@@ -20,6 +20,7 @@ export async function saveRide(info, samples, from = 0) { // details and reading
 }
 export async function listRides() { return (await got((await open()).transaction('rides').objectStore('rides').getAll())).sort((a, b) => b.start - a.start); }
 export async function loadSamples(id) { return (await got((await open()).transaction('pieces').objectStore('pieces').getAll(pieces(id)))).flatMap((p) => p.data); }
+export async function saveBests(id, end, bests) { const tx = (await open()).transaction('rides', 'readwrite'), all = tx.objectStore('rides'), over = done(tx), r = await got(all.get(id)); if (r && r.end === end) all.put({ ...r, bests }); return over; } // left alone if the ride has grown since
 export async function deleteRide(id) { const tx = (await open()).transaction(['rides', 'pieces'], 'readwrite'), end = done(tx); tx.objectStore('rides').delete(id); tx.objectStore('pieces').delete(pieces(id)); return end; }
 export async function saveRoute(route) { const tx = (await open()).transaction('routes', 'readwrite'), end = done(tx); tx.objectStore('routes').put(route); return end; }
 export async function listRoutes() { return (await got((await open()).transaction('routes').objectStore('routes').getAll())).sort((a, b) => a.added - b.added); }

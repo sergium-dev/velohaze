@@ -23,15 +23,15 @@ test('a ride is saved, exported, continued another day and deleted', async ({ pa
   const { s } = await state(page), files = {};
   for (const kind of ['FIT', 'GPX', 'TCX', 'CSV']) { const wait = page.waitForEvent('download'); await page.locator('#done').getByRole('button', { name: `Download ${kind}` }).click(); const d = await wait; expect(d.suggestedFilename()).toMatch(new RegExp(`\\.${kind.toLowerCase()}$`)); files[kind] = await readFile(await d.path()); }
   expect(files.FIT.subarray(8, 12).toString()).toBe('.FIT'); expect(files.GPX.toString()).toContain('<trkpt'); expect(files.TCX.toString()).toContain('<Trackpoint>'); expect(files.CSV.toString().trim().split('\n').length).toBeGreaterThanOrEqual(8);
-  await page.getByRole('button', { name: 'Back to menu' }).click(); await expect(page.locator('#rideList details')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Back to menu' }).click(); await page.getByRole('button', { name: 'History' }).click(); await expect(page.locator('#rideList details')).toHaveCount(1);
 
-  await page.reload(); await expect(page.locator('#rideList details')).toHaveCount(1); await expect(page.getByText(/^Continue from/)).toBeVisible();
+  await page.reload(); await expect(page.locator('#rideList details')).toHaveCount(1); await page.getByRole('button', { name: 'Back to menu' }).click(); await expect(page.getByText(/^Continue from/)).toBeVisible();
   await page.getByRole('button', { name: 'Ride without a bike' }).click(); expect((await state(page)).s).toBeGreaterThanOrEqual(s - 0.01);
   await page.getByRole('button', { name: 'Pause' }).click(); await page.getByRole('button', { name: 'Stop for today' }).click(); await page.getByRole('button', { name: 'Back to menu' }).click();
   await page.getByText('Start again from 0 km').click(); await page.getByRole('button', { name: 'Ride without a bike' }).click(); expect((await state(page)).s).toBeLessThan(5);
 
-  await page.reload(); await page.locator('#rideList summary').first().click(); await page.getByRole('button', { name: 'Delete' }).click(); await page.getByRole('button', { name: 'Delete for good?' }).click();
-  await expect(page.locator('#rides')).toBeHidden(); expect(await stored(page)).toBe(0);
+  await page.goto('/#history'); await page.reload(); await page.locator('#rideList summary').first().click(); await page.getByRole('button', { name: 'Delete' }).click(); await page.getByRole('button', { name: 'Delete for good?' }).click();
+  await expect(page.locator('#histEmpty')).toBeVisible(); expect(await stored(page)).toBe(0);
 });
 
 test('every sound can be chosen while riding', async ({ page }) => {

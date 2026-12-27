@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Velohaze</title>
 <style>
-:root{color-scheme:dark;--ink:#fbf1df;--dim:#d5c9c4;--panel:rgba(31,27,42,.86);--line:rgba(251,241,223,.24);--warm:#ffb45c;--cool:#8fdccd;--dark:#1f1b2a}
+:root{color-scheme:dark;--ink:#fbf1df;--dim:#d5c9c4;--panel:rgba(31,27,42,.86);--line:rgba(251,241,223,.24);--warm:#ffb45c;--cool:#8fdccd;--dark:#1f1b2a;--fit:#35a897;--tired:#d98324}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;background:#b9a3a0;color:var(--ink);font:16px/1.45 ui-monospace,"SF Mono",Menlo,Consolas,monospace}
 #view{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
@@ -63,6 +63,21 @@ fieldset{border:0;padding:0;margin:0 0 22px}legend,.lab{font-weight:600;padding:
 #saved{margin:20px 0 16px}h3{font-size:16px;margin:0 0 10px}.panel p.hint{font-size:14px;margin:14px 0 0}.panel .foot p.hint{margin:0;max-width:none}#rides{margin-top:28px}.sound{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin-bottom:12px}.sound .lab{margin:0}#knobSet,#zoneSet{margin-bottom:12px}#knobSet .nums,#zoneSet .nums{padding-bottom:14px}
 details{border:1px solid var(--line);border-radius:4px;margin-bottom:8px;padding:0 12px}summary{cursor:pointer;padding:10px 0;min-height:44px}summary b{margin-right:8px}summary span{display:block;color:var(--dim);font-size:14px}details dl{margin:8px 0 16px}details .go{margin-bottom:14px}#rideMsg{min-height:24px;overflow-wrap:anywhere}#saved{overflow-wrap:anywhere}
 dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{color:var(--dim)}dd{margin:0;font-weight:700;text-align:right}
+#menu .top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+#history{position:fixed;inset:0;overflow-y:auto;background:var(--dark);font-variant-numeric:tabular-nums}#history .wrap{max-width:1160px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 28px max(40px,env(safe-area-inset-bottom))}#history header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:20px}#history h1{margin:0;font-size:32px}#history h1:focus,#history h2:focus{outline:0}#history h2{font-size:18px;margin:0}#history p{margin:0;color:var(--dim)}#history p.hint{font-size:14px;margin-top:12px}#history p:empty{display:none}#histMsg,#rideMsg{margin-bottom:14px!important}
+#histFilter{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;margin-bottom:20px}#range{display:flex;margin:0;border:1px solid var(--line);border-radius:4px}#range label{position:relative;cursor:pointer}#range input{position:absolute;inset:0;opacity:0;min-height:0;margin:0;cursor:pointer}#range span{display:block;padding:10px 16px;font-weight:600;border-radius:3px;white-space:nowrap}#range input:checked+span{background:var(--warm);color:var(--dark)}#range input:focus-visible+span{outline:3px solid var(--cool);outline-offset:2px}#countsRow{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}#countsRow input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:var(--warm)}
+#tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0}#tiles>div,.card{border:1px solid var(--line);border-radius:4px;padding:14px 16px;min-width:0}#tiles dd{text-align:left;font-size:26px;line-height:1.25}#tiles dd.change{font-size:14px;font-weight:400;color:var(--dim)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0 32px}.card.both{grid-column:1/3}.card .head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}.card .head select{min-width:0;max-width:56%}.card>h2{min-height:44px;display:flex;align-items:center}.pairs{display:grid;grid-template-columns:1fr 1fr;gap:12px 40px}#history h3{margin:8px 0;font-size:16px}
+.chart{position:relative;padding:14px 0 26px 62px}.area{position:relative;height:170px;touch-action:pan-y}.area.picks{cursor:pointer}.area svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.area path{fill:none;stroke:var(--fit);stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round}.area path.tired{stroke:var(--tired)}
+.rule{position:absolute;left:0;right:0;border-top:1px solid rgba(251,241,223,.12);height:0;font-size:12px;line-height:0;color:var(--dim);text-indent:-62px;white-space:nowrap}.when{position:absolute;top:calc(100% + 6px);transform:translateX(-50%);font-size:12px;color:var(--dim);white-space:nowrap}
+.cols~.cross{display:none}.cols{position:absolute;inset:0;display:flex;align-items:flex-end}.cols i{flex:1;margin:0 min(12%,6px);background:var(--fit);border-radius:3px 3px 0 0}.cols i.lit{background:var(--ink)}.dot{position:absolute;width:8px;height:8px;margin:0 0 -4px -4px;background:var(--fit);box-shadow:0 0 0 2px var(--dark)}.dot.tired{background:var(--tired)}.dot.lit{background:var(--ink)}
+.cross{position:absolute;top:0;bottom:0;width:1px;background:rgba(251,241,223,.4);pointer-events:none}.tip{position:absolute;top:0;z-index:2;pointer-events:none;background:#332d42;border:1px solid var(--line);border-radius:4px;padding:8px 12px;font-size:13px;width:max-content;max-width:230px}.tip div{display:flex;justify-content:space-between;gap:16px}.tip span{color:var(--dim)}.key::before{content:"";display:inline-block;width:12px;height:3px;margin-right:8px;vertical-align:4px;background:var(--fit)}.key.tired::before{background:var(--tired)}
+#shapeNow{display:flex;gap:28px;margin:0}#shapeNow dd{text-align:left;font-size:22px}#ftpTip{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}#ftpTip p{flex:1 1 220px}.none{padding:20px 0}
+.card table{width:100%;border-collapse:collapse}.card table :is(th,td){padding:2px 0;border-bottom:1px solid rgba(251,241,223,.12);font-weight:400;text-align:left;color:var(--dim)}.card table td.value{color:var(--ink);font-weight:700;text-align:right;white-space:nowrap}.card table td:last-child{text-align:right;white-space:nowrap}.card table .link{font-size:14px;padding-right:0}
+.meters{grid-template-columns:auto 1fr;gap:6px 14px;margin:0;font-size:14px;align-items:center}.meters dd{display:grid;grid-template-columns:1fr 15ch;gap:12px;align-items:center;font-weight:400}.meters i{height:12px}.meters b{display:block;height:100%;min-width:1px;background:var(--fit);border-radius:0 3px 3px 0}
+#rides h2{margin-bottom:12px!important;scroll-margin-top:16px}#rideList details{scroll-margin-top:16px}#rideList .inside{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:0 40px}#rideList .inside:has(.curves:empty){grid-template-columns:minmax(0,560px)}#rideList dl{align-content:start}.curves{display:grid;gap:4px;margin-bottom:12px}.curves h4{margin:0;font-size:14px}.curves .area{height:110px}
+@media (max-width:820px){.cards,.pairs,#rideList .inside{grid-template-columns:minmax(0,1fr)}.card.both{grid-column:auto}#tiles{grid-template-columns:1fr 1fr}}
+@media (max-width:560px){#history .wrap{padding-left:16px;padding-right:16px}#history h1{font-size:24px}#range{width:100%}#range label{flex:1;text-align:center}#range span{padding:10px 2px;font-size:14px}#tiles>div,.card{padding:12px}#tiles dd{font-size:21px}#history{font-size:15px}.card .head select{max-width:60%}}
 @media (hover:none){kbd,#help{display:none}}
 @media (max-width:1040px){#labToggle span,#help{display:none}}
 @media (min-width:1241px) and (min-height:740px),(min-width:821px) and (min-height:830px){#hud.panelled #knob{left:20px;bottom:calc(274px + var(--heart,0px))}}
@@ -106,7 +121,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{c
 
 <main class="panel" id="menu">
 <div class="scroll">
-  <h1>Velohaze</h1>
+  <div class="top"><h1>Velohaze</h1><button type="button" id="toHistory">History</button></div>
   <p>Turn your resistance knob to match the land. Get it right and the haze lifts.</p>
   <fieldset id="routes"><legend>Route</legend></fieldset>
   <div class="go" id="own"><button type="button" id="addGpx">Add a GPX route</button><button type="button" id="forget" hidden>Remove this route</button><input type="file" id="gpx" accept=".gpx,application/gpx+xml" multiple hidden></div>
@@ -118,7 +133,6 @@ dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{c
   <div id="heartMenu"><section id="heart" aria-label="Heart rate monitor" hidden><div><b>Heart rate</b><span id="heartState" role="status"></span></div><button type="button" id="heartGo">Connect</button><button type="button" class="link" id="heartAll" hidden>Not listed? Show all devices</button><details id="watchHelp"><summary>Using a watch?</summary><label class="unseen" for="watch">Make of watch</label><select id="watch"></select><ol id="watchSteps"></ol></details></section></div>
   <details id="knobSet"><summary><b>Your knob</b><span id="knobSum"></span></summary><p class="hint" style="margin:0 0 12px">These are the numbers on your bike's own knob.</p><div class="nums"><label for="flat">Comfortable level on the flat</label><input id="flat" type="number" min="1" max="20" value="4"><label for="climb">Hard but doable on a climb</label><input id="climb" type="number" min="2" max="24" value="8"><label for="mass">Your weight in kg</label><input id="mass" type="number" min="30" max="200" value="75"></div><p id="knobMsg" role="status"></p></details>
   <details id="zoneSet"><summary><b>Your zones</b><span id="zoneSum"></span></summary><p class="hint" style="margin:0 0 12px">Optional. Leave a box empty if you don't know the number.</p><div class="nums"><label for="maxHr">Highest heart rate, in beats a minute</label><input id="maxHr" type="number" min="120" max="220" placeholder="none"><label for="ftp">FTP: the most watts you can hold for an hour</label><input id="ftp" type="number" min="50" max="500" placeholder="none"></div></details>
-  <section id="rides" hidden><h2>Your rides</h2><div id="rideList"></div><p id="rideMsg" role="status"></p><p class="hint">Rides are kept in this browser only. Download any you want to keep: clearing the browser's site data deletes them.</p></section>
 </div>
 <div class="foot">
   <p id="msg" role="status"></p>
@@ -128,6 +142,23 @@ dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{c
   <p class="hint">Test rides add extra controls and aren't saved.</p>
 </div>
 </main>
+
+<main id="history" hidden aria-labelledby="histTitle"><div class="wrap">
+  <header><h1 id="histTitle" tabindex="-1">Ride history</h1><button type="button" id="histBack">Back to menu</button></header>
+  <div id="histFilter" hidden><fieldset id="range"><legend class="unseen">Time range</legend></fieldset><label id="countsRow"><input type="checkbox" id="counts"><span id="countsText"></span></label></div>
+  <p id="histMsg" role="status"></p><p id="histEmpty" hidden>No rides yet. Every ride of a few seconds or more is saved here by itself, apart from test rides.</p>
+  <div id="histBody" hidden><p id="histNone" hidden>No rides in this time. Choose a longer one.</p><div id="histNumbers">
+    <dl id="tiles"></dl><p id="versus" class="hint"></p>
+    <div class="cards">
+      <section class="card"><div class="head"><h2 id="volumeTitle"></h2><select id="volume" aria-label="What the bars show"></select></div><div id="volumeChart"></div></section>
+      <section class="card"><div class="head"><h2>Ride by ride</h2><select id="trend" aria-label="What the line shows"></select></div><div id="trendChart"></div><p class="hint" id="trendHint"></p></section>
+      <section class="card"><h2>Fitness and fatigue</h2><div id="ftpTip"><p id="ftpSay"></p><button type="button" id="useFtp">Use it</button></div><dl id="shapeNow"></dl><div id="shapeChart"></div><p class="hint" id="shapeHint"></p></section>
+      <section class="card"><h2>Bests</h2><table><tbody id="bests"></tbody></table></section>
+      <section class="card both"><h2>Time in zones</h2><div class="pairs"><div id="powerZones"><h3>Power</h3><div id="powerZonesBars"></div></div><div id="heartZones"><h3>Heart rate</h3><div id="heartZonesBars"></div></div></div><p class="hint" id="zonesHint"></p></section>
+    </div>
+    <section id="rides"><h2 id="ridesTitle" tabindex="-1"></h2><p id="rideMsg" role="status"></p><div id="rideList"></div><button type="button" id="moreRides" hidden></button></section></div>
+    <p class="hint">Rides are kept in this browser only. Download any you want to keep: clearing the browser's site data deletes them.</p></div>
+</div></main>
 
 <section class="panel" id="done" role="dialog" aria-modal="true" hidden aria-labelledby="doneTitle"><h2 id="doneTitle">Paused</h2><dl id="stats"></dl><p id="whole" hidden></p><p id="bikeMsg" role="status"></p><div class="go"><button id="reconnect" hidden>Reconnect bike</button><button class="main" id="resume">Keep riding</button><button id="quit">End ride</button></div>
 <p id="saved" role="status"></p><div id="heartPause"></div><div id="files" hidden><h3>Download this ride</h3><div class="go" id="fileButtons"></div><p class="hint">FIT suits Garmin and most training apps. CSV suits spreadsheets and AI chats. GPX needs a location, so it uses a made-up one in the South Pacific.</p></div></section>

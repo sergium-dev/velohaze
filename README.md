@@ -62,6 +62,7 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage.
 - `src/compose.js`: writes the music bar by bar, following set rules and chance
 - `src/audio.js`: plays the music, wind, rain, tyres, freewheel, birds and crickets, all synthesised
 - `src/bike.js`, `src/decode.js`: Bluetooth bikes, heart rate monitors and the simulated bike. Nothing is written to any of them.
+- `src/history.js`, `src/stats.js`, `src/charts.js`: the history page, its sums and its charts
 - `src/watches.js`: the steps for each make of watch
 - `src/metrics.js`: zones, normalized power, intensity and training stress
 - `src/record.js`, `src/store.js`: one reading a second, saved every 5 seconds in the browser's own database
@@ -80,6 +81,16 @@ Choose **Add a GPX route** in the menu, or drop the file on the page. Both recor
 ## Your rides
 
 Rides stay in the browser you rode in. Clearing its site data deletes them, so download any you want to keep.
+
+**History** in the menu shows them all, for the last 4 weeks, 3 months, year or all time:
+
+- **Totals**, compared with the same length of time before: distance, riding time, climbing, calories, training stress, how well the knob matched, and weeks in a row.
+- **Distance per week**, or riding time, climbing, calories or training stress, and a line for each ride's power, speed, heart rate or watts per heartbeat.
+- **Fitness, fatigue and form**: averages of training stress over 42 and 7 days, and the difference between them. This needs your FTP. The page suggests one from your best 20 minutes.
+- **Bests**: the most power held for 5 seconds up to an hour, and your longest, hilliest and fastest rides.
+- **Time in zones**, and charts of power, heart rate and height for each ride.
+
+Rides on the simulated bike are left out of the numbers once you have a real one, unless you tick the box.
 
 Your place on each route is kept too. Choose **Continue** in the menu to carry on from it. Each ride is its own activity, and deleting one doesn't move your place.
 

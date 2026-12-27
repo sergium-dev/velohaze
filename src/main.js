@@ -5,7 +5,8 @@ import { simulatedBike, bluetoothBike, heartRateMonitor, heartOf, balanceOf, tak
 import { WATCHES } from './watches.js';
 import { heartZone, summary, mainZone } from './metrics.js';
 import { createRecorder } from './record.js';
-import { saveRide, listRides, loadSamples, deleteRide, saveRoute, listRoutes, deleteRoute } from './store.js';
+import { saveRide, saveRoute, listRoutes, deleteRoute } from './store.js';
+import { createHistory } from './history.js';
 import { FORMATS, fileName, slug } from './files.js';
 import { importGpx, trackRoute } from './gpx.js';
 import { newLab, riderTurns, createLab } from './lab.js';
@@ -217,7 +218,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'); let pan = null;
 function aside(dt) { // 0 = centred. A panel covers the left on wide windows, so the rider moves to the middle of what is left
   const to = innerWidth > 820 && !($('menu').hidden && $('done').hidden) ? 400 / innerWidth : 0; pan = pan === null || calm.matches ? to : pan + (to - pan) * Math.min(1, dt * 5); return Math.abs(pan) < 1e-3 ? 0 : pan;
 }
-function frame(now) { requestAnimationFrame(frame); const gap = clamp((now - last) / 1000 || 0, 0, 1); tick(now); st.pan = aside(gap); const t = performance.now(); view.draw(st); frames++; speedo.n++; speedo.cost += performance.now() - t;
+function frame(now) { requestAnimationFrame(frame); const gap = clamp((now - last) / 1000 || 0, 0, 1); tick(now); st.pan = aside(gap); const t = performance.now(); if ($('history').hidden) view.draw(st); frames++; speedo.n++; speedo.cost += performance.now() - t;
   if (now - speedo.at > 500) { speedo.fps = speedo.n * 1000 / (now - speedo.at); speedo.each = speedo.cost / speedo.n; speedo.at = now; speedo.n = speedo.cost = 0; if (testing) panel.update(); heartBox(); }
   if (riding && now - uiAt > 100) { uiAt = now; hud(); } }
 // Keep riding and recording when the window is hidden. Browsers slow a hidden page's own timers to one a minute, but not a worker's.
@@ -275,21 +276,19 @@ function fileButtons(getRide, say) {
     b.onclick = async () => { try { const ride = await getRide(); if (!ride.samples.length) throw new Error('its readings are missing.'); const a = document.createElement('a'), url = URL.createObjectURL(new Blob([f.make(ride)], { type: f.type })); a.href = url; a.download = fileName(ride, kind); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); say.textContent = `Downloaded ${a.download}`; } catch (e) { say.textContent = `Couldn't make the ${f.name} file: ${e.message}`; } };
     return b; });
 }
-async function showRides() {
-  let rides; try { rides = await listRides(); } catch (e) { $('rides').hidden = false; $('rideMsg').textContent = `Saved rides can't be opened in this browser: ${e.message}`; return; }
-  $('rides').hidden = !rides.length;
-  $('rideList').replaceChildren(...rides.map((r) => {
-    const d = document.createElement('details'), sum = document.createElement('summary'), when = document.createElement('b'), what = document.createElement('span'), dl = document.createElement('dl'), row = document.createElement('div'), del = document.createElement('button');
-    when.textContent = new Date(r.start * 1000).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-    what.textContent = `${r.name}, ${(r.totals.distance / 1000).toFixed(1)} km${r.from ? ` from ${km(r.from)} km` : ''}, ${clock(r.totals.time)}${r.simulated ? ', simulated bike' : ''}`; sum.append(when, what); fillStats(dl, r.totals);
-    del.type = 'button'; del.textContent = 'Delete'; del.onblur = () => { del.textContent = 'Delete'; };
-    del.onclick = async () => { if (del.textContent === 'Delete') { del.textContent = 'Delete for good?'; return; } try { await deleteRide(r.id); $('rideMsg').textContent = 'Ride deleted.'; await showRides(); } catch (e) { $('rideMsg').textContent = `Couldn't delete the ride: ${e.message}`; } };
-    row.className = 'go'; row.append(...fileButtons(async () => ({ ...r, samples: await loadSamples(r.id) }), $('rideMsg')), del); d.append(sum, dl, row); return d; }));
+// The history page has its own address, #history, so the browser's Back button closes it
+const past = createHistory({ body, setFtp(w) { $('ftp').value = w; zonesUp(); save(); }, stats: fillStats, files: fileButtons, name: (r) => `${r.name}, ${(r.totals.distance / 1000).toFixed(1)} km${r.from ? ` from ${km(r.from)} km` : ''}, ${clock(r.totals.time)}${r.simulated ? ', simulated bike' : ''}` });
+let cameByButton = false;
+function showHistory() {
+  const on = location.hash === '#history' && !riding; if (on === !$('history').hidden) return; $('history').hidden = !on; $('menu').hidden = on || riding;
+  if (on) { $('history').scrollTop = 0; past.open(); $('histTitle').focus(); } else { past.close(); cameByButton = false; if (!riding) $('toHistory').focus(); }
 }
-showRides();
+$('toHistory').onclick = () => { cameByButton = true; location.hash = 'history'; };
+$('histBack').onclick = () => { if (cameByButton) history.back(); else { history.replaceState(null, '', location.pathname + location.search); showHistory(); } };
+addEventListener('hashchange', showHistory); addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('history').hidden) $('histBack').click(); });
 $('reconnect').onclick = async () => { const b = bike, r = $('reconnect'); r.disabled = true; $('bikeMsg').textContent = `Looking for ${b.name}…`; const ok = await b.reconnect(); r.disabled = false; if (bike !== b) return; r.hidden = ok; $('bikeMsg').textContent = ok ? `${b.name} is back.` : `Couldn't find ${b.name}. Check it's on and close by, then try again.`; if (ok) $('resume').focus(); };
 $('mute').onclick = mute; $('pause').onclick = pause; $('resume').onclick = resume;
-$('quit').onclick = () => { if (!$('resume').hidden) { stats('Ride ended', true); return; } bike.stop(); bike = null; rec = null; testing = false; showLab(false); $('rideMsg').textContent = ''; showRides(); riding = running = false; $('done').hidden = true; $('heartMenu').append($('heart')); showHud(false); $('menu').hidden = false; sumUp(); $('knobSet').open = false; $('msg').textContent = ''; $('goOn').checked = true; showPlaces(); reset(pickRoute()); };
+$('quit').onclick = () => { if (!$('resume').hidden) { stats('Ride ended', true); return; } bike.stop(); bike = null; rec = null; testing = false; showLab(false); riding = running = false; $('done').hidden = true; $('heartMenu').append($('heart')); showHud(false); $('menu').hidden = false; sumUp(); $('knobSet').open = false; $('msg').textContent = ''; $('goOn').checked = true; showPlaces(); reset(pickRoute()); };
 $('simulate').onclick = () => begin(simulatedBike()); $('test').onclick = () => begin(simulatedBike({ heart: true }), true);
 async function connect(all) {
   if (!audio) audio = createAudio(); // made now, while the click still counts as permission to play sound
@@ -308,4 +307,4 @@ addEventListener('keydown', (e) => {
   const k = always[key] || (running && live[key]); if (k && !(e.repeat && always[key])) { e.preventDefault(); k(); hud(); }
 });
 window.velohaze = { get st() { return st; }, get bike() { return bike; }, get audio() { return audio; }, get rec() { return rec; }, get frames() { return frames; }, lab, look, jump, view, step }; // for testing
-if (opts.has('test')) begin(simulatedBike({ heart: true }), true);
+if (opts.has('test')) begin(simulatedBike({ heart: true }), true); showHistory();

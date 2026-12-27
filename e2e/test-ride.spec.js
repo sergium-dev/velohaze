@@ -26,7 +26,7 @@ test('a test ride can be finished, and nothing about it is saved', async ({ page
   await page.goto('/'); await page.evaluate(() => localStorage.setItem('velohaze-places', '{"first":{"s":1234,"rides":2,"time":300,"joules":1,"up":1,"matched":1}}')); await page.reload(); const before = await page.evaluate(() => localStorage['velohaze-places']);
   await page.getByRole('button', { name: 'Test ride' }).click(); expect((await state(page)).s).toBeLessThan(50); await page.getByRole('button', { name: '16×' }).click(); await page.waitForTimeout(1500);
   await page.getByRole('button', { name: 'Near finish' }).click(); await expect(page.getByRole('heading', { name: 'You made it' })).toBeVisible({ timeout: 20_000 }); await expect(page.locator('#saved')).toHaveText('Test rides aren\'t saved, but you can download this one.');
-  await page.getByRole('button', { name: 'Back to menu' }).click(); await expect(page.locator('#rides')).toBeHidden(); expect(await stored(page)).toBe(0); expect(await page.evaluate(() => localStorage['velohaze-places'])).toBe(before); await expect(page.getByText('Continue from 1.2 km')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to menu' }).click(); expect(await stored(page)).toBe(0); expect(await page.evaluate(() => localStorage['velohaze-places'])).toBe(before); await expect(page.getByText('Continue from 1.2 km')).toBeVisible();
   await page.getByRole('button', { name: 'Ride without a bike' }).click(); await expect(page.locator('#lab')).toBeHidden(); await expect(page.locator('#labToggle')).toBeHidden(); expect((await state(page)).s).toBeGreaterThanOrEqual(1234); // an ordinary ride again
 });
 

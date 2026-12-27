@@ -6,9 +6,9 @@ test('a test ride tries out physics, place, time and haze', async ({ page }) => 
   await page.getByLabel('Who turns the knob').selectOption('A quick rider'); await page.getByRole('button', { name: '16×' }).click();
   await page.getByRole('button', { name: 'Steepest down' }).click(); expect((await state(page)).s).toBeGreaterThan(1000);
   await expect.poll(async () => (await state(page)).v * 3.6, { intervals: [50] }).toBeGreaterThan(90); // a 100 km/h descent
-  await page.getByRole('button', { name: '1×', exact: true }).click(); await page.getByText('Set the power').click(); await slide(page, 'Power in watts', 350); await expect.poll(async () => (await state(page)).power).toBe(350);
-  await page.getByText('Set the haze').click(); await slide(page, 'How clear the haze is', 20); await expect.poll(async () => (await state(page)).flow).toBe(0.2);
-  await page.getByText('Set the power').click(); await expect.poll(async () => (await state(page)).power).not.toBe(350);
+  await page.getByRole('button', { name: '1×', exact: true }).click(); await slide(page, 'Power in watts', 350); await expect.poll(async () => (await state(page)).power).toBe(350);
+  await slide(page, 'Clarity', 20); await expect.poll(async () => (await state(page)).flow).toBe(0.2);
+  await page.getByRole('button', { name: 'Power: back to automatic' }).click(); await expect.poll(async () => (await state(page)).power).not.toBe(350);
   await slide(page, 'Place on the route', 150000); expect((await state(page)).s).toBeGreaterThanOrEqual(150000);
 });
 
@@ -25,13 +25,13 @@ test('a late rider loses the haze, a quick one clears it', async ({ page }) => {
 test('a test ride can be finished, and nothing about it is saved', async ({ page }) => {
   await page.goto('/'); await page.evaluate(() => localStorage.setItem('velohaze-places', '{"first":{"s":1234,"rides":2,"time":300,"joules":1,"up":1,"matched":1}}')); await page.reload(); const before = await page.evaluate(() => localStorage['velohaze-places']);
   await page.getByRole('button', { name: 'Test ride' }).click(); expect((await state(page)).s).toBeLessThan(50); await page.getByRole('button', { name: '16×' }).click(); await page.waitForTimeout(1500);
-  await page.getByRole('button', { name: 'Near finish' }).click(); await expect(page.getByRole('heading', { name: 'You made it' })).toBeVisible({ timeout: 20_000 }); await expect(page.locator('#saved')).toHaveText('Test rides aren\'t saved.'); await expect(page.locator('#files')).toBeHidden();
+  await page.getByRole('button', { name: 'Near finish' }).click(); await expect(page.getByRole('heading', { name: 'You made it' })).toBeVisible({ timeout: 20_000 }); await expect(page.locator('#saved')).toHaveText('Test rides aren\'t saved, but you can download this one.');
   await page.getByRole('button', { name: 'Back to menu' }).click(); await expect(page.locator('#rides')).toBeHidden(); expect(await stored(page)).toBe(0); expect(await page.evaluate(() => localStorage['velohaze-places'])).toBe(before); await expect(page.getByText('Continue from 1.2 km')).toBeVisible();
   await page.getByRole('button', { name: 'Ride without a bike' }).click(); await expect(page.locator('#lab')).toBeHidden(); await expect(page.locator('#labToggle')).toBeHidden(); expect((await state(page)).s).toBeGreaterThanOrEqual(1234); // an ordinary ride again
 });
 
 test('after using a slider with the mouse, the arrow keys still turn the knob', async ({ page }) => {
-  await page.goto('/?test'); await page.getByText('Set the power').click(); await page.getByRole('slider', { name: 'Power in watts' }).click(); const { level } = await state(page); await page.keyboard.press('ArrowUp'); expect((await state(page)).level).toBe(level + 1);
+  await page.goto('/?test'); await page.getByRole('slider', { name: 'Power in watts' }).click(); const { level } = await state(page); await page.keyboard.press('ArrowUp'); expect((await state(page)).level).toBe(level + 1);
   await page.keyboard.press('t'); await expect(page.locator('#lab')).toBeHidden(); await page.keyboard.press('t'); await expect(page.locator('#lab')).toBeVisible();
 });
 
@@ -48,7 +48,7 @@ test('the test controls can be used by touch @touch', async ({ page, hasTouch })
 const pixels = (page) => page.evaluate(() => { const { view, st } = window.velohaze, gl = view.gl, w = 64, p = new Uint8Array(4 * w * w); view.draw(st); gl.readPixels(gl.drawingBufferWidth / 2 - w / 2, gl.drawingBufferHeight - w - 4, w, w, gl.RGBA, gl.UNSIGNED_BYTE, p); let sum = 0; p.forEach((x, i) => { if (i % 4 < 3) sum += x; }); return { error: view.info().error, sky: sum / (w * w * 3) }; });
 test('the time of day and the weather can be set, and change the picture', async ({ page }) => {
   await page.goto('/?test&hour=12&weather=clear'); const noon = await pixels(page); expect(noon.error).toBe(0); expect(noon.sky).toBeGreaterThan(90);
-  await page.getByText('Set the time').click(); await page.getByRole('slider', { name: 'Time of day' }).fill('0'); await expect(page.locator('[data-lab=sky]')).toHaveText('00:00, clear');
+  await page.getByRole('slider', { name: 'Time of day' }).fill('0'); await expect(page.locator('[data-lab=sky]')).toHaveText('00:00, clear');
   await expect.poll(async () => (await pixels(page)).sky).toBeLessThan(noon.sky * .6);
   for (const kind of ['cloudy', 'overcast', 'drizzle', 'rain', 'snow']) { await page.getByLabel('Weather').selectOption(kind); await expect.poll(() => page.evaluate(() => window.velohaze.st.weather.kind)).toBe(kind); expect((await pixels(page)).error).toBe(0); }
 });

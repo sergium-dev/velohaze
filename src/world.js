@@ -101,6 +101,7 @@ export function stepSpeed(v, power, grade, mass, dt, surface = 'road') {
   return v;
 }
 
+export const GRACE = 9; // seconds to answer a change before the haze closes in
 export const newFlow = () => ({ flow: 0.15, clear: 0, since: 99, cue: 0 });
 // The haze: clears while the knob fits the land, closes in when it doesn't. There are a few seconds of grace after each change.
 export function stepFlow(f, { level, target, cue, speed, pedalling }, ds, dt) {
@@ -109,7 +110,7 @@ export function stepFlow(f, { level, target, cue, speed, pedalling }, ds, dt) {
   let rate = 0;
   if (!moving) rate = -1 / 60;
   else if (off === 0) rate = 1 / 28;
-  else if (f.since > 9) rate = off === 1 ? -1 / 90 : -1 / 22;
+  else if (f.since > GRACE) rate = off === 1 ? -1 / 90 : -1 / 22;
   f.flow = clamp(f.flow + rate * dt, 0, 1);
   if (moving && off === 0) f.clear += ds;
   return f;

@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { simulatedBike, bluetoothBike } from '../src/bike.js';
+import { simulatedBike, bluetoothBike, heartRateMonitor, heartOf, balanceOf, takeBeats } from '../src/bike.js';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), id = (h) => `0000${h}-0000-1000-8000-00805f9b34fb`;
 const view = (hex) => new DataView(Uint8Array.from(hex.split(' ').map((x) => parseInt(x, 16))).buffer);
 function fake(list, { failConnects = 0 } = {}) { // stands in for a Bluetooth device; counts anything written to it
@@ -24,3 +24,14 @@ test('a dropped connection stops the rider, then recovers', async () => {
 });
 test('a bike with no knob data lets the rider say the level', async () => { const dev = fake([['2a63']]), b = await bluetoothBike(false, () => {}); dev.send('2a63', '00 00 78 00'); assert.deepEqual([b.power, b.level, b.sendsLevel], [120, null, false]); b.turn(1); assert.equal(b.level, 5); b.stop(); });
 test('a device with no cycling data is refused', async () => { fake([['2a19']]); await assert.rejects(bluetoothBike(true, () => {}), /cycling data/); });
+
+test('a heart rate monitor beats the bike\'s own reading, and the bike fills in when it goes quiet', async () => {
+  const strap = fake([['2a37'], ['2a19', view('55')]]), h = await heartRateMonitor(false, () => {}), now = performance.now(); assert.equal(h.battery, 85); assert.equal(heartOf(h, null), null);
+  strap.send('2a37', '10 48 00 04 00 02'); assert.equal(heartOf(h, null).bpm, 72); assert.deepEqual(takeBeats(h), [1000, 500]); assert.equal(takeBeats(h), null, 'each beat is handed out once');
+  const dev = fake([['2ad2']]), b = await bluetoothBike(false, () => {}); dev.send('2ad2', '01 02 7b'); assert.equal(b.heartRate, 123); assert.equal(heartOf(h, b).bpm, 72); h.heartAt = now - 6000; assert.equal(heartOf(h, b).bpm, 123); assert.equal(heartOf(h, b, performance.now() + 6000), null, 'nothing frozen');
+  strap.send('2a37', '00 00'); assert.equal(heartOf(h, null), null, 'zero means no reading'); assert.equal(strap.writes + dev.writes, 0); b.stop(); h.stop();
+});
+test('a lost monitor comes back by itself', async () => { const dev = fake([['2a37']], { failConnects: 1 }), h = await heartRateMonitor(false, () => {}); dev.send('2a37', '00 64'); dev.on.gattserverdisconnected(); assert.deepEqual([h.connected, heartOf(h, null)], [false, null]); await wait(1300); assert.equal(h.connected, true); h.stop(); });
+test('a device with no heart rate is refused', async () => { fake([['2a19', view('55')]]); await assert.rejects(heartRateMonitor(true, () => {}), /heart rate/); });
+test('left and right balance, only when the sensor says which leg', async () => { const dev = fake([['2a63']]), b = await bluetoothBike(false, () => {}); dev.send('2a63', '01 00 78 00 60'); assert.equal(balanceOf(b), null); dev.send('2a63', '03 00 78 00 60'); assert.deepEqual([b.power, balanceOf(b)], [120, 48]); b.stop(); });
+test('the made-up heart follows the legs slowly, and only in test rides', () => { const b = simulatedBike({ heart: true }); b.watts = 200; for (let i = 0; i < 20; i++) b.tick(0.5); const early = b.heartRate; for (let i = 0; i < 600; i++) b.tick(0.5); assert.ok(early > 72 && early < 110, String(early)); assert.ok(Math.abs(b.heartRate - 155) <= 1); const plain = simulatedBike(); plain.tick(1); assert.equal(heartOf(null, plain), null); });

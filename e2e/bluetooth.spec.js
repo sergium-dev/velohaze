@@ -18,3 +18,32 @@ test('a Bluetooth bike drives the ride and is never written to', async ({ page }
   await page.evaluate(() => window.fakeBike.drop()); await expect(page.locator('#knobText')).toHaveText('Reconnecting…'); expect((await state(page)).power).toBe(0);
   await page.evaluate(() => window.fakeBike.back()); await expect(page.locator('#knobText')).toContainText('Level'); expect((await state(page)).writes).toBe(0);
 });
+
+test('a bike that stays away can be reconnected from the pause screen', async ({ page }) => {
+  await page.addInitScript(fake); await page.clock.install(); await page.goto('/'); await page.evaluate(() => { window.velohaze.view.draw = () => {}; }); await page.getByRole('button', { name: 'Connect bike and ride' }).click(); await page.evaluate((h) => window.fakeBike.send(h), LEVEL6);
+  await page.evaluate(() => window.fakeBike.drop()); await expect.poll(async () => { await page.clock.fastForward(16_000); return page.evaluate(() => !!window.velohaze.bike.lost); }, { timeout: 30_000, intervals: [30] }).toBe(true); await page.clock.runFor(500); await expect(page.locator('#knobText')).toHaveText('Bike lost. Pause to reconnect');
+  await page.locator('#pause').click(); const again = page.getByRole('button', { name: 'Reconnect bike' }); await expect(again).toBeVisible(); await expect(page.locator('#bikeMsg')).toContainText('disconnected');
+  await page.evaluate(() => window.fakeBike.back()); await again.click(); await expect(page.locator('#bikeMsg')).toHaveText('Fake bike is back.'); await expect(again).toBeHidden(); await page.getByRole('button', { name: 'Keep riding' }).click(); await page.clock.runFor(500);
+  await page.evaluate((h) => window.fakeBike.send(h), LEVEL6); expect(await state(page)).toMatchObject({ power: 94, writes: 0 });
+});
+
+// a heart rate strap that joins the fake bike
+const strap = () => {
+  const id = (h) => `0000${h}-0000-1000-8000-00805f9b34fb`, bytes = (...x) => new DataView(Uint8Array.from(x).buffer), on = {}, beat = { uuid: id('2a37'), startNotifications: async () => {} }, cell = { uuid: id('2a19'), readValue: async () => bytes(15), startNotifications: async () => {} }; let away = false;
+  const dev = { name: 'Fake strap', addEventListener: (k, f) => { on[k] = f; }, gatt: { connect: async () => { if (away) throw new Error('away'); return { getPrimaryServices: async () => [{ getCharacteristics: async () => [beat, cell] }] }; }, disconnect() { on.gattserverdisconnected?.(); } } }, bike = navigator.bluetooth;
+  Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { requestDevice: async (o) => (o.filters?.[0].services[0] === id('180d') ? dev : bike.requestDevice(o)) } }); window.fakeStrap = { beat: (n) => beat.oncharacteristicvaluechanged({ target: { value: bytes(0x10, n, 0, 4) } }), drop() { away = true; on.gattserverdisconnected(); }, back() { away = false; } };
+};
+test('a heart rate monitor is shown, recorded, exported and kept for the next ride', async ({ page }) => {
+  await page.addInitScript(fake); await page.addInitScript(strap); await page.goto('/'); await page.getByRole('button', { name: 'Connect', exact: true }).click(); const beat = (n) => page.evaluate((n) => window.fakeStrap.beat(n), n); await beat(140); await expect(page.locator('#heartState')).toHaveText('Fake strap: 140 bpm, battery 15%');
+  await page.locator('#zoneSet summary').click(); await page.getByLabel('Highest heart rate').fill('180'); await page.getByLabel('FTP').fill('200'); await expect(page.locator('#zoneSum')).toHaveText('Highest heart rate 180, FTP 200 W');
+  await page.getByRole('button', { name: 'Connect bike and ride' }).click(); await page.evaluate(() => { clearInterval(window.going); window.going = setInterval(() => { window.fakeBike.send('fd 08 52 00 50 00 4e 01 00 06 00 5e 00 5e 00 6e 00'); if (!window.quiet) window.fakeStrap.beat(140); }, 300); });
+  await expect(page.locator('#bpm')).toHaveText('140'); await expect(page.locator('#zone')).toHaveText('Z3'); await expect(page.locator('#heartNote')).toHaveText('15% left'); await expect.poll(async () => (await state(page)).readings, { timeout: 20_000 }).toBeGreaterThan(7);
+  await page.evaluate(() => { window.quiet = true; window.fakeStrap.drop(); }); await expect(page.locator('#bpm')).toHaveText('–'); await expect(page.locator('#heartNote')).toHaveText('reconnecting'); await page.evaluate(() => { window.fakeStrap.back(); window.quiet = false; }); await expect(page.locator('#bpm')).toHaveText('140');
+  await page.locator('#pause').click(); await expect(page.locator('#done #heart')).toBeVisible(); await expect(page.locator('#stats')).toContainText('140 / 140 bpm'); await expect(page.locator('#stats')).toContainText('Zone 3 (100%)');
+  await page.getByRole('button', { name: 'Stop for today' }).click(); const wait = page.waitForEvent('download'); await page.locator('#done').getByRole('button', { name: 'Download TCX' }).click(); const file = await (await import('node:fs/promises')).readFile(await (await wait).path(), 'utf8'); expect(file).toContain('<HeartRateBpm><Value>140</Value></HeartRateBpm>');
+  await page.getByRole('button', { name: 'Back to menu' }).click(); await expect(page.locator('#heartState')).toContainText('Fake strap: 140 bpm'); await page.locator('#rideList summary').first().click(); await expect(page.locator('#rideList')).toContainText('140 / 140 bpm'); expect((await state(page)).writes).toBe(0);
+  await page.getByRole('button', { name: 'Disconnect' }).click(); await expect(page.locator('#heartState')).toContainText('Optional');
+});
+test('changing your mind about the monitor offers every device', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { requestDevice: async () => { throw new DOMException('no', 'NotFoundError'); } } }); }); await page.goto('/'); await page.getByRole('button', { name: 'Connect', exact: true }).click(); await expect(page.locator('#heartState')).toHaveText('No monitor chosen.'); await expect(page.locator('#heartAll')).toBeVisible();
+});

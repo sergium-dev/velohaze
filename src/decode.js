@@ -24,16 +24,17 @@ export function indoorBike(v) {
   if (has(5)) d.resistance = v.byteLength === size - 1 ? r.u8() : r.s16();
   if (has(6)) d.power = r.s16();
   if (has(7)) r.s16();
-  if (has(8)) { d.energy = r.u16(); r.u16(); r.u8(); }
+  if (has(8)) { const e = r.u16(); if (e !== 0xFFFF) d.energy = e; r.u16(); r.u8(); } // kcal; all ones means it doesn't know
   if (has(9)) d.heartRate = r.u8();
+  if (has(10)) d.mets = scaled(r.u8(), 0.1);
   if (r.short) d.short = true;
   return d;
 }
 // Cycling Power Measurement (0x2A63)
 export function cyclingPower(v) {
   const r = reader(v), f = r.u16(), d = { power: r.s16() };
-  if (f & 1) r.u8();
-  if (f & 4) r.u16();
+  if (f & 1) { const share = scaled(r.u8(), 0.5); if (f & 2) d.balance = share; } // % from the left leg. Without the second flag the sensor doesn't say which leg it means
+  if (f & 4) d.torque = scaled(r.u16(), 1 / 32); // newton metres, adding up
   if (f & 16) d.wheel = { revs: r.u32(), time: r.u16(), hz: 2048 };
   if (f & 32) d.crank = { revs: r.u16(), time: r.u16(), hz: 1024 };
   if (r.short) d.short = true;
@@ -47,7 +48,16 @@ export function speedCadence(v) {
   if (r.short) d.short = true;
   return d;
 }
-export function heartRate(v) { const r = reader(v), f = r.u8(); return { heartRate: f & 1 ? r.u16() : r.u8() }; }
+// Heart Rate Measurement (0x2A37)
+export function heartRate(v) {
+  const r = reader(v), f = r.u8(), d = { heartRate: f & 1 ? r.u16() : r.u8() };
+  if (f & 4) d.contact = !!(f & 2); // only some sensors can tell whether they touch skin
+  if (f & 8) d.energy = r.u16(); // kJ
+  if (f & 16) { d.rr = []; while (r.left() >= 2) d.rr.push(r.u16() * 1000 / 1024); } // ms between beats
+  if (r.short) d.short = true;
+  return d;
+}
+export const battery = (v) => (v.byteLength ? v.getUint8(0) : undefined); // Battery Level (0x2A19), %
 // turns per minute between two counter readings; both counters roll over
 export function perMinute(a, b, bits) {
   if (!a || !b || b.time === undefined) return undefined;

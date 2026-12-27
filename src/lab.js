@@ -1,9 +1,9 @@
 // The test ride: try the riding, physics and haze without a bike. The rules at the top are plain functions; the panel below them only sets `lab`.
-import { forces, stepSpeed, clamp } from './world.js';
+import { forces, stepSpeed, clamp, GRACE } from './world.js';
 import { WEATHERS } from './sky.js';
 export const clockText = (h) => `${String(Math.floor(h) % 24).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`;
 
-export const newLab = () => ({ rider: 'me', watts: null, rate: 1, haze: null, hour: null, weather: null }); // null = leave it to the game
+export const newLab = () => ({ rider: 'me', watts: null, rate: 1, heart: null, haze: null, hour: null, weather: null }); // null = leave it to the game
 const WAITS = { ready: 2.5, late: 14 }; // seconds after a change before the pretend rider turns the knob; the haze forgives the first 9
 export const riderTurns = (rider, since) => since > (WAITS[rider] ?? Infinity);
 
@@ -21,25 +21,29 @@ export function settles(power, grade, mass, surface) { let v = 5; for (let i = 0
 
 export function createLab(root, lab, { jump, look }) {
   const at = (k) => root.querySelector(`[data-lab=${k}]`), put = (k, v) => { const e = at(k); if (e.textContent !== v) e.textContent = v; };
-  const watts = (n) => `${n} W`, percent = (n) => `${n}% clear`;
+  const watts = (n) => `${n} W`, percent = (n) => (n < 5 ? 'misty' : n > 95 ? 'clear' : `${n}% clear`);
   at('rider').onchange = (e) => { lab.rider = e.target.value; e.target.blur(); };
   for (const b of root.querySelectorAll('[data-rate]')) b.onclick = () => { lab.rate = Number(b.dataset.rate); for (const x of root.querySelectorAll('[data-rate]')) x.setAttribute('aria-pressed', String(x === b)); };
-  const byHand = (key, scale, show, free = 'game decides') => { // a tick box that takes over from the game, and the slider it unlocks
-    const box = at(`${key}On`), slider = at(key), sync = () => { slider.disabled = !box.checked; lab[key] = box.checked ? Number(slider.value) * scale : null; put(`${key}Out`, box.checked ? show(Number(slider.value)) : free); };
-    box.onchange = () => { if (box.checked) slider.value = Math.round(look()[key] / scale); sync(); }; slider.oninput = sync; sync();
+  const auto = {}, touched = () => { at('reset').disabled = !['watts', 'heart', 'haze', 'hour', 'weather'].some((k) => lab[k] !== null); };
+  const byHand = (key, scale, show) => { // a slider that follows the game until you drag it, and a button that hands it back
+    const slider = at(key), back = root.querySelector(`[data-auto=${key}]`), draw = () => { back.hidden = lab[key] === null; put(`${key}Out`, lab[key] === null ? `auto, ${show(Number(slider.value))}` : show(Number(slider.value))); touched(); };
+    slider.oninput = () => { lab[key] = Number(slider.value) * scale; draw(); }; back.onclick = () => auto[key].set(null);
+    auto[key] = { follow(l) { if (lab[key] === null) { slider.value = Math.round(l[key] / scale); draw(); } }, set(x) { lab[key] = x; if (x !== null) slider.value = Math.round(x / scale); draw(); } };
   };
-  byHand('watts', 1, watts); byHand('haze', 0.01, percent); byHand('hour', 0.25, (n) => clockText(n / 4), 'your clock');
-  for (const [k, x] of Object.entries(WEATHERS)) at('weather').append(new Option(x.name, k)); at('weather').onchange = (e) => { lab.weather = e.target.value || null; e.target.blur(); };
+  byHand('watts', 1, watts); byHand('heart', 1, (n) => `${n} bpm`); byHand('haze', 0.01, percent); byHand('hour', 0.25, (n) => clockText(n / 4));
+  for (const b of root.querySelectorAll('[data-light]')) b.onclick = () => { const { rise, set } = look().year; auto.hour.set({ dawn: Math.round(rise * 4 + 1) / 4, noon: 12, dusk: Math.round(set * 4 - 1) / 4, night: 0 }[b.dataset.light]); };
+  at('reset').onclick = () => { for (const a of Object.values(auto)) a.set(null); at('weather').value = ''; lab.weather = null; touched(); };
+  for (const [k, x] of Object.entries(WEATHERS)) at('weather').append(new Option(x.name, k)); at('weather').onchange = (e) => { lab.weather = e.target.value || null; touched(); e.target.blur(); };
   at('place').oninput = (e) => jump(Number(e.target.value));
   for (const b of root.querySelectorAll('[data-spot]')) b.onclick = () => { const l = look(), s = findSpot(l.route, l.s, b.dataset.spot); if (s === null) put('note', b.dataset.spot.startsWith('steepest') ? 'This route has none.' : `No more ${b.dataset.spot === 'gravel' ? 'gravel' : `${b.dataset.spot}s`} ahead.`); else { put('note', ''); jump(s); } };
   root.addEventListener('click', (e) => { if (e.detail && root.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') document.activeElement.blur(); }); // after a mouse click the arrow keys go back to the knob
   const sign = (n) => { const r = Math.round(n); return `${r > 0 ? '+' : ''}${r || 0} W`; };
   return { update() {
-    const l = look(), f = forces(l.v, l.power, l.grade, l.mass, l.surface), end = settles(l.power, l.grade, l.mass, l.surface), slider = at('place');
+    const l = look(); for (const a of Object.values(auto)) a.follow(l); const f = forces(l.v, l.power, l.grade, l.mass, l.surface), end = settles(l.power, l.grade, l.mass, l.surface), slider = at('place');
     slider.max = Math.floor(l.route.length - 1); slider.value = Math.round(l.s); put('placeOut', `${(l.s / 1000).toFixed(2)} km`);
     put('settles', `${(end * 3.6).toFixed(1)} km/h`); put('legs', sign(f.push * l.v)); put('hill', sign(-f.hill * l.v)); put('rolling', sign(-f.roll * l.v)); put('air', sign(-f.air * l.v));
     put('fit', l.level === l.want ? 'matches' : `${Math.abs(l.level - l.want)} too ${l.level > l.want ? 'high' : 'low'}`);
-    put('mood', `${Math.round(l.haze * 100)}% clear, ${lab.haze !== null ? 'held' : l.trend > 0 ? 'clearing' : l.trend < 0 ? 'closing in' : l.level !== l.want && l.since < 9 ? `forgiving for ${Math.ceil(clamp(9 - l.since, 0, 9))} s` : 'steady'}`);
+    put('mood', `${Math.round(l.haze * 100)}% clear, ${lab.haze !== null ? 'held' : l.trend > 0 ? 'clearing' : l.trend < 0 ? 'closing in' : l.level !== l.want && l.since < GRACE ? `forgiving for ${Math.ceil(clamp(GRACE - l.since, 0, GRACE))} s` : 'steady'}`);
     put('sky', `${clockText(l.hour)}, ${WEATHERS[l.weather.kind].name.toLowerCase()}`);
     put('fps', `${Math.round(l.fps)} a second (${l.cost.toFixed(1)} ms)`);
   } };

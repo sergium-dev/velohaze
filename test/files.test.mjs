@@ -22,7 +22,7 @@ function readFit(b) { // a small reader written from the FIT layout
   while (n < b.length - 2) {
     const h = b[n++], id = h & 15;
     if (h & 0x40) { const f = [], num = v.getUint16(n + 2, true), k = b[n + 4]; n += 5; for (let i = 0; i < k; i++, n += 3) f.push([b[n], b[n + 1], b[n + 2]]); defs[id] = { num, f }; }
-    else { const m = { num: defs[id].num }; for (const [k, size, ty] of defs[id].f) { m[k] = ty === 0x83 ? v.getInt16(n, true) : size === 1 ? b[n] : size === 2 ? v.getUint16(n, true) : v.getUint32(n, true); n += size; } out.push(m); }
+    else { const m = { num: defs[id].num }; for (const [k, size, ty] of defs[id].f) { m[k] = size === 10 ? [0, 2, 4, 6, 8].map((i) => v.getUint16(n + i, true)) : ty === 0x83 ? v.getInt16(n, true) : size === 1 ? b[n] : size === 2 ? v.getUint16(n, true) : v.getUint32(n, true); n += size; } out.push(m); }
   }
   assert.equal(n, b.length - 2); return out;
 }
@@ -72,3 +72,20 @@ test('a whole 300 km stage: quick to make, small enough to upload', () => {
   const [lat, lon] = place(L.samples.at(-1)); assert.ok(lat < -45 && lat > -49 && lon < -124 && lon > -126);
 });
 test('names of added routes are safe in file names', () => { assert.equal(slug('Col de l\'Iséran / 2770 m'), 'col-de-l-iseran-2770-m'); assert.equal(slug('東京'), 'my-route'); assert.match(fileName({ ...R, route: 'gpx-1x', slug: slug('../My Loop') }, 'gpx'), /-0130-my-loop\.gpx$/); });
+
+const H = { ...R, totals: { ...R.totals, ftp: 200 }, samples: R.samples.map((s, i) => [...s, i % 50 === 7 ? null : 120 + i % 40, i < 300 ? 49 : null, i % 2 ? [500, 510] : i === 4 ? [1, 2, 3, 4, 5, 6] : null]) };
+test('heart rate, balance and beat gaps reach every file', () => {
+  const m = readFit(toFit(H)), of = (n) => m.filter((x) => x.num === n), rec = of(20), [s] = of(18), [l] = of(19); assert.deepEqual([rec[1][3], rec[7][3], rec[1][30], rec[400][30]], [121, 255, 0x80 | 51, 255]); assert.deepEqual([s[17], l[16]], [159, 159]); assert.ok(s[16] > 135 && s[16] < 142 && s[16] === l[15]);
+  const np = simPower(5, 65); assert.deepEqual([s[34], l[33], s[36], s[45]], [np, np, Math.round(np / 200 * 1000), 200]); assert.equal(s[35], Math.round(600 * np * np / 200 / (200 * 3600) * 1000));
+  const gaps = of(78); assert.deepEqual(gaps[0][0], [500, 510, 65535, 65535, 65535]); const six = gaps.findIndex((g) => g[0][0] === 1); assert.deepEqual([gaps[six][0], gaps[six + 1][0]], [[1, 2, 3, 4, 5], [6, 65535, 65535, 65535, 65535]]);
+  const g = toGpx(H), x = toTcx(H), c = toCsv(H).split('\n'); lint(g); lint(x); assert.equal(g.match(/<gpxtpx:hr>/g).length, H.samples.filter((s) => s[14]).length); assert.match(x, /<Calories>\d+<\/Calories><AverageHeartRateBpm><Value>\d+<\/Value><\/AverageHeartRateBpm><MaximumHeartRateBpm><Value>159</); assert.match(x, /<\/DistanceMeters><HeartRateBpm><Value>120<\/Value><\/HeartRateBpm><Cadence>/);
+  assert.match(c[0], /surface,heart_rate_bpm,lr_balance_pct,rr_ms$/); assert.match(c[2], /,121,49,500;510$/); assert.ok(c.slice(0, -1).every((r) => r.split(',').length === c[0].split(',').length)); assert.doesNotMatch(g + x + c.join(), /NaN|undefined|null/);
+});
+test('rides saved before heart rate existed still export, with nothing made up', () => {
+  assert.ok(R.samples.every((s) => s.length === 14)); const m = readFit(toFit(R)), s = m.find((x) => x.num === 18), r = m.find((x) => x.num === 20); assert.deepEqual([r[3], r[30], s[16], s[17], s[35], s[36], s[45]], [255, 255, 255, 255, 65535, 65535, 65535]); assert.ok(!m.some((x) => x.num === 78));
+  assert.doesNotMatch(toGpx(R) + toTcx(R), /gpxtpx:hr|HeartRate/); assert.match(toCsv(R).split('\n')[1], /road,,,$/);
+});
+test('recorder: beat gaps from the last second survive a pause', () => {
+  let wall = 1e12, rr = [800]; const rec = createRecorder(() => { const out = [...Array(12).fill(1), 140, 50, rr]; rr = null; return out; }, async () => {}, () => wall);
+  rec.tick(1, true); rr = [810]; rec.stop(); assert.deepEqual(rec.samples[0].slice(13), [1, 140, 50, [800, 810]]);
+});

@@ -77,7 +77,7 @@
 
 ## Part 2 — P1: High-Impact UX & Interaction Improvements
 
-- [ ] **2.1 Upgrade Test Controls (`#lab`) ergonomics**
+- [x] **2.1 Upgrade Test Controls (`#lab`) ergonomics**
   - **Files:** `index.html`, `src/lab.js`
   - **Improvements:**
     - Allow dragging **Power**, **Haze/Clarity**, or **Time** sliders directly to auto-enable manual override (instead of keeping sliders `disabled` until a tiny checkbox is ticked), with a small `"Auto"` reset button/checkbox next to each active override.
@@ -85,25 +85,25 @@
     - Clarify **"Set the haze"** (whose value is `% clear`, opposite of haze) → rename to **"Clarity"** or show `Misty ↔ Clear` endpoint labels.
     - Add a quick **"Reset overrides"** action to hand everything back to the game in one click.
 
-- [ ] **2.2 Surface keyboard shortcuts, fix Caps-Lock handling & add GPX drop-zone feedback**
+- [x] **2.2 Surface keyboard shortcuts, fix Caps-Lock handling & add GPX drop-zone feedback**
   - **Files:** `index.html`, `src/main.js`
   - **Improvements:**
     - Normalize `e.key.toLowerCase()` in the `keydown` handler so `V` and `T` work regardless of Caps Lock/Shift; consider supporting `P` or `Space` (when focus is not on a button/input) to toggle Pause.
     - Surface shortcuts subtly in the UI (e.g., `<kbd>` hints on simulated knob buttons and/or a compact `?` shortcuts popover in `#top`).
     - Show a clear visual drop-zone overlay on `dragenter`/`dragleave` when dragging a `.gpx` file over the menu.
 
-- [ ] **2.3 Better feedback for Camera View (`V`) & Haze / Flow state**
+- [x] **2.3 Better feedback for Camera View (`V`) & Haze / Flow state**
   - **Files:** `index.html`, `src/main.js`
   - **Improvements:**
     - When switching views via `V` or clicking `First person`, show a brief non-intrusive toast (`"First-person view (V)"` / `"Behind-rider view (V)"`), make the button label/icon state unmistakable, and update `<canvas aria-label>` to reflect the active view.
     - Show the knob delta in `#cue` (e.g., `Turn up to 6 (+2)` / `Turn down to 4 (−3)`) and add a subtle clarity/grace indicator to `#knob` so riders in normal rides can feel the haze lifting or grace period counting down without opening `#lab`.
 
-- [ ] **2.4 Enhance the Elevation Profile bar (`#profile`)**
+- [x] **2.4 Enhance the Elevation Profile bar (`#profile`)**
   - **Files:** `index.html`, `src/main.js` (`drawProfile()`, `hud()`)
   - **Improvements:**
     - Distinguish completed vs. remaining route fill on `#profile`, mark gravel stretches and/or upcoming knob gates subtly, and allow clicking/dragging on `#profile` to scrub route position during **Test ride** mode.
 
-- [ ] **2.5 Real-bike & sweat-distance ergonomics**
+- [x] **2.5 Real-bike & sweat-distance ergonomics**
   - **Files:** `index.html`, `src/main.js`, `src/bike.js`
   - **Improvements:**
     - Add a single-tap **Mute** toggle button next to `#sound2` so riders don't have to open a native `<select>` mid-ride to silence sound.
@@ -118,21 +118,21 @@
 > **User goal:** Implement Heart Rate (HR) data and any other relevant cycling data fields from fitness trackers, HR straps, smart watches, and cycling sensors—end-to-end across Bluetooth connection, live HUD, rider profile/zones, recording, storage, test mode, and exports (FIT/TCX/GPX/CSV).
 
 ### 3.1 Bluetooth Sensor Connections & Protocol Decoding
-- [ ] **3.1.1 Complete BLE decoding in `src/decode.js`**
+- [x] **3.1.1 Complete BLE decoding in `src/decode.js`**
   - **Heart Rate Measurement (`0x2A37`, Service `0x180D`):**
     - Extend existing `heartRate(v)` beyond basic 8/16-bit BPM to also decode:
       - `contact` (sensor contact supported / detected, flag bits 1–2)
       - `energy` (Energy Expended in kJ, flag bit 3, `u16`)
       - `rr` (array of RR-intervals in milliseconds, flag bit 4, remaining `u16` values × `1000 / 1024`) for HRV export/analysis.
   - **Cycling Power Measurement (`0x2A63`, Service `0x1818`):**
-    - Decode **Pedal Power Balance** (flag bit 0: `u8` × 0.5%, flag bit 1: reference = right when set, left when clear) → emit `balance` (e.g., left % `0–100` or `{ left, right }`).
+    - Decode **Pedal Power Balance** (flag bit 0: `u8` × 0.5%, flag bit 1: reference = left when set, **unknown** when clear, per the Bluetooth Cycling Power Service v1.1) → emit `balance` (left %) only when the reference is known.
     - Decode **Accumulated Torque** (flag bit 2: `u16` × `1/32` Nm) if needed for diagnostics.
   - **Indoor Bike Data (`0x2AD2`, FTMS `0x1826`):**
     - Already decodes `heartRate` (bit 9) and `energy` (bit 8, kcal); also decode **Metabolic Equivalent (METs)** (bit 10, `u8` × 0.1) if present.
   - **Battery Level (`0x2A19`, Service `0x180F`):**
     - Add a small pure decoder `battery(v) => v.getUint8(0)` (0–100%) to read sensor/bike battery levels when exposed.
 
-- [ ] **3.1.2 Independent BLE Heart Rate Monitor connection & multi-sensor merging (`src/bike.js`)**
+- [x] **3.1.2 Independent BLE Heart Rate Monitor connection & multi-sensor merging (`src/bike.js`)**
   - Add `heartRateMonitor(all, onStatus)` using Web Bluetooth `filters: [{ services: [uuid('180d')] }]` with `optionalServices: [uuid('180d'), uuid('180f')]` to pair with chest straps (Polar H10, Garmin HRM-Pro, Wahoo TICKR), armbands, and watches broadcasting BLE HR (Garmin, Coros, Suunto, Polar, Whoop, etc.).
   - Also wire `d.heartRate` (and `d.energy`, `d.balance`) from `bluetoothBike()` (`0x2AD2` and `0x2A63`) onto the bike object, plus subscribe to `0x2A37` if the bike itself exposes Service `0x180D`.
   - **Source priority & failover:**
@@ -141,18 +141,18 @@
     - Independent auto-reconnect with exponential backoff on `gattserverdisconnected` (just like `bluetoothBike`).
   - Read optional Battery Level (`0x180F` / `0x2A19`) on connect for both bike and HRM (silently ignore if unavailable).
 
-- [ ] **3.1.3 Menu & In-Ride Pairing UX for HR / Fitness Trackers (`index.html`, `src/main.js`)**
+- [x] **3.1.3 Menu & In-Ride Pairing UX for HR / Fitness Trackers (`index.html`, `src/main.js`)**
   - Add an optional **Heart rate monitor** row in the start menu (compact, doesn't clutter the primary flow):
     - Button: `Connect heart rate monitor` (plus `"Show all devices"` fallback if needed), showing connected device name, live BPM preview, and battery % (if reported) once paired, plus a `Disconnect` button.
     - Keep HRM connection alive across rides / back-to-menu so the rider doesn't have to re-pair between rides.
   - Allow connecting or reconnecting an HR monitor **mid-ride from the Pause panel** without ending the current ride.
 
 ### 3.2 Relevant Cycling Metrics & Rider Profile
-- [ ] **3.2.1 Rider physiology settings (optional, saved in `localStorage.velohaze`)**
+- [x] **3.2.1 Rider physiology settings (optional, saved in `localStorage.velohaze`)**
   - Add optional, compact fields (e.g., under an expandable **"Your zones (optional)"** section in the menu):
     - **Max HR** (bpm, e.g., `120–220`, blank = zones hidden or default 5-zone thresholds disabled until set)
     - **FTP** (watts, e.g., `50–500`, optional — unlocks Power Zones, IF, and TSS)
-- [ ] **3.2.2 Derived cycling & fitness metrics (`src/world.js` or new pure `src/metrics.js`)**
+- [x] **3.2.2 Derived cycling & fitness metrics (`src/world.js` or new pure `src/metrics.js`)**
   - Implement pure, unit-tested calculations:
     - **Heart Rate Zones (Z1–Z5)** from Max HR (`<60%`, `60–70%`, `70–80%`, `80–90%`, `≥90%`) and time-in-zone distribution.
     - **Power Zones (Z1–Z7 Coggan)** when FTP is configured.
@@ -160,25 +160,25 @@
     - **Intensity Factor (IF)** = `NP / FTP` and **TSS** = `(time × NP × IF) / (FTP × 3600) × 100` (when FTP is set).
     - **Efficiency Factor (EF)** = `NP / avgHR` (when both power and HR exist).
     - **Avg HR & Max HR** over active moving samples (ignoring `null`/0 dropouts).
-    - **Calories (kcal)**: keep existing `joules / 1000` when power is present, or prefer sensor-reported `energy` / HR-based estimate when riding without power data.
+    - **Calories (kcal)**: keep existing `joules / 1000` when power is present, or prefer sensor-reported `energy` / HR-based estimate when riding without power data. *(Kept as `joules / 1000`. Sensor energy is decoded but not used: the ride can't move without power, so there is no ride without power data.)*
 
 ### 3.3 Live HUD, Summaries & Test Ride Simulation
-- [ ] **3.3.1 Live HUD telemetry display (`index.html`, `src/main.js`)**
+- [x] **3.3.1 Live HUD telemetry display (`index.html`, `src/main.js`)**
   - Display **Heart Rate** (`bpm`) in `#left` (e.g., right below `rpm`) **only when an HR source is connected or simulated** so riders without an HRM keep the clean minimal HUD.
   - Show a subtle HR zone tag/accent (e.g., `Z3`) when Max HR is configured, and a subtle low-battery/reconnecting badge if HRM drops or battery `< 20%`.
   - If the connected power meter reports **L/R Power Balance** (`0x2A63`), display a compact `L/R` readout (e.g., `49 / 51%`) in `#left`.
-- [ ] **3.3.2 Pause, Ride Summary & Saved Rides (`index.html`, `src/main.js`)**
+- [x] **3.3.2 Pause, Ride Summary & Saved Rides (`index.html`, `src/main.js`)**
   - In `fillStats()`, append when available:
     - **Average / Max heart rate** (e.g., `148 / 172 bpm`)
     - **Normalized power** (e.g., `185 W`, if ride ≥ 30 s) and **IF / TSS** (if FTP set)
     - **Calories** (`kcal`)
     - **L/R balance** (if recorded)
-- [ ] **3.3.3 Simulated & Test Ride HR support (`src/bike.js`, `src/lab.js`, `index.html`)**
+- [x] **3.3.3 Simulated & Test Ride HR support (`src/bike.js`, `src/lab.js`, `index.html`)**
   - Add a plausible simulated HR model in `simulatedBike()` (e.g., drifts smoothly toward `65 + power * 0.45` with realistic physiological lag, plus optional simulated L/R balance or toggle) enabled in Test rides.
   - Add a **"Set heart rate"** override slider (`50–210 bpm`, default `"simulated"` / `"off"`) in `#lab` so HR HUD, zones, and exports can be tested end-to-end without physical hardware.
 
 ### 3.4 Recording, Storage & Export Formats (Backwards-Compatible)
-- [ ] **3.4.1 Extend per-second recording schema (`src/record.js`, `src/main.js`, `src/store.js`)**
+- [x] **3.4.1 Extend per-second recording schema (`src/record.js`, `src/main.js`, `src/store.js`)**
   - Append optional fields to the sample tuple after `START = 13`:
     - `HR = 14` (`number | null`, bpm)
     - `BAL = 15` (`number | null`, left-pedal balance %, 0–100)
@@ -186,7 +186,7 @@
   - Store summary fields in `info.totals` (`avgHr`, `maxHr`, `np`, `kcal`, `avgBal`) and optional `info.hrDevice` (string name).
   - Ensure all readers (`files.js`, `main.js`) gracefully handle older saved rides whose samples have length 14 (`s[HR] == null`).
 
-- [ ] **3.4.2 Update all 4 export formats (`src/files.js`)**
+- [x] **3.4.2 Update all 4 export formats (`src/files.js`)**
   - **FIT (`toFit`):**
     - `record` (msg `20`): add field `3` (`heart_rate`, `u8`, bpm) and field `30` (`left_right_balance`, `u8`: `0x80 | rightPct` per FIT spec when present, `0xFF` when null).
     - `lap` (msg `19`): add `avg_heart_rate` (field `15`, `u8`), `max_heart_rate` (field `16`, `u8`), `normalized_power` (field `33`, `u16`).
@@ -201,11 +201,11 @@
     - Add `heart_rate_bpm` and `lr_balance_pct` columns (and `rr_ms` semicolon-joined if captured), outputting empty strings when absent.
 
 ### 3.5 Tests & Documentation
-- [ ] **3.5.1 Unit & browser tests (`test/*.mjs`)**
+- [x] **3.5.1 Unit & browser tests (`test/*.mjs`)**
   - Add unit tests in `test/decode.test.mjs` for `heartRate()` (8-bit, 16-bit, contact flags, energy, RR-intervals), `cyclingPower()` L/R balance, `indoorBike()` HR/energy/METs, and `battery()`.
   - Add unit tests for derived metrics (`NP`, `IF`, `TSS`, `avgHr`, `maxHr`, HR zones).
   - Add export tests verifying FIT/GPX/TCX/CSV output **with** HR/balance data and **without** HR data (backwards compatibility with legacy 14-element samples).
   - Add Playwright coverage for Test ride HR display, Pause/Summary overlay non-bleed, and mobile top-bar non-overlap.
-- [ ] **3.5.2 Update `README.md`**
+- [x] **3.5.2 Update `README.md`**
   - Remove *"Heart rate isn't recorded yet."*
   - Document connecting a BLE heart rate monitor / watch, supported cycling telemetry (HR, L/R balance, NP, zones, battery), and updated export fields.

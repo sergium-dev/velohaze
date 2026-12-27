@@ -10,7 +10,15 @@ npm start
 
 You need [Node](https://nodejs.org) 20 or newer, and nothing else. Open http://localhost:8421 in Chrome or Edge (they can connect to Bluetooth bikes). Other browsers can ride with the simulated bike.
 Without a bike: up and down arrows turn the knob, left and right change how fast you pedal, Esc pauses.
-Press V, or choose **First person**, to ride through the rider's eyes.
+Press V, or choose **First person**, to ride through the rider's eyes. M mutes, P or the space bar pauses, and ? lists every shortcut.
+
+## Heart rate and training numbers
+
+All optional. In the menu or on the pause screen, choose **Connect** next to **Heart rate** to pair a Bluetooth chest strap, armband or watch. Watches usually need heart rate broadcasting turned on first. The monitor stays connected between rides and reconnects by itself. If your bike sends a heart rate, that is used while the monitor is silent. After 5 seconds without a reading, nothing is shown or recorded.
+
+- **While riding:** heart rate, a warning when the monitor's battery is under 20%, and left and right balance if your power meter says which leg is which.
+- **Your zones:** enter your highest heart rate for zones 1 to 5, and your FTP for power zones, intensity and training stress.
+- **After a ride:** average and highest heart rate, normalized power (from 30 seconds on), main zones, balance and calories.
 
 ## Light and weather
 
@@ -20,14 +28,14 @@ Press V, or choose **First person**, to ride through the rider's eyes.
 
 ## Test ride: try it without a bike
 
-Choose **Test ride** in the menu, or open http://localhost:8421/?test to start in one straight away. It adds a panel of controls (press T to hide it), and nothing about it is saved.
+Choose **Test ride** in the menu, or open http://localhost:8421/?test to start in one straight away. It adds a panel of controls (press T to hide it), and nothing about it is saved. When it ends you can download its files, which are marked as a simulated bike.
 
 - **Who turns the knob:** you, a quick rider who follows every change, or a late one who loses the haze.
 - **Time:** from a quarter speed to 16 times faster.
-- **Place:** drag along the route, or jump to the next climb, descent or gravel, the steepest parts, or just before the finish.
-- **Power**, **haze**, **time of day** and **weather:** leave them to the game, or set them yourself. `?hour=21&weather=rain` in the address does the same.
-- **What the physics is doing:** the speed you would settle at on this slope, and the watts going to or coming from your legs, the hill, the tyres and the air.
-- **What the game is doing:** whether the knob matches, whether the haze is clearing or closing in, and the frame rate.
+- **Place:** drag the slider or the hills at the bottom, or jump to the next climb, descent or gravel, the steepest parts, or just before the finish.
+- **Power**, **heart rate**, **clarity**, **time of day** and **weather:** the game decides until you change one. **Auto** hands one back, **Reset** hands them all back. `?hour=21&weather=rain` in the address does the same.
+- **Diagnostics, what the physics is doing:** the speed you would settle at on this slope, and the watts going to or coming from your legs, the hill, the tyres and the air.
+- **Diagnostics, what the game is doing:** whether the knob matches, whether the haze is clearing or closing in, and the frame rate.
 
 **Ride without a bike** is an ordinary ride on the simulated bike: it is saved like any other.
 Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage.
@@ -41,7 +49,8 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage.
 - `src/render.js`: the world, drawn in WebGL2 at about 270 lines and scaled up. Tree shadows are drawn once per 100 m of road, not every frame.
 - `src/compose.js`: writes the music bar by bar, following set rules and chance
 - `src/audio.js`: plays the music, wind, rain, tyres, freewheel, birds and crickets, all synthesised
-- `src/bike.js`, `src/decode.js`: Bluetooth bikes and the simulated bike. Nothing is written to the bike.
+- `src/bike.js`, `src/decode.js`: Bluetooth bikes, heart rate monitors and the simulated bike. Nothing is written to any of them.
+- `src/metrics.js`: zones, normalized power, intensity and training stress
 - `src/record.js`, `src/store.js`: one reading a second, saved every 5 seconds in the browser's own database
 - `src/place.js`: how far you have got on each route
 - `src/files.js`: FIT, GPX, TCX and CSV files
@@ -64,16 +73,17 @@ Your place on each route is kept too. Choose **Continue** in the menu to carry o
 - **FIT**: Garmin and most training apps. Marked as indoor cycling, with no location.
 - **TCX**: older training apps. No location.
 - **GPX**: needs a location, so the invented route is drawn in the South Pacific.
-- **CSV**: spreadsheets and AI chats. The only one that includes the wanted knob level and the haze.
+- **CSV**: spreadsheets and AI chats. The only one that includes the wanted knob level and the haze. `lr_balance_pct` is the left leg's share.
 
-Calories are estimated from the work done on the pedals. Heart rate isn't recorded yet.
+Heart rate is in all four. FIT and CSV also have leg balance and the gaps between heartbeats, and FIT has normalized power, intensity and training stress.
+Calories are estimated from the work done on the pedals.
 
 ## Tests
 
 - `npm test`: the rules, files and music, in about a second.
-- `npm run test:browser`: real rides in Chromium and WebKit (the engine inside Safari), and at iPad size, including a stand-in Bluetooth bike that replays messages from a real one. The first time, run `npm install` and then `npx playwright install chromium webkit`. Keep the computer awake while they run.
+- `npm run test:browser`: real rides in Chromium and WebKit (the engine inside Safari), and at iPad size, including a stand-in heart rate strap, and a stand-in Bluetooth bike that replays messages from a real one. The first time, run `npm install` and then `npx playwright install chromium webkit`. Keep the computer awake while they run.
 
-They can't tell you how a real bike, a real iPad or the music feels.
+They can't tell you how a real bike, a real heart rate monitor, a real iPad or the music feels.
 
 ## Not done yet
 

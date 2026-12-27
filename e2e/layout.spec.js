@@ -1,9 +1,9 @@
 import { test, expect, state } from './helpers.js';
-const SIZES = [[1280, 800], [1440, 900], [1920, 1080], [1180, 820], [1080, 810], [1024, 768], [900, 640], [821, 1100], [820, 1180], [768, 1024], [634, 866], [560, 800], [430, 932], [390, 844], [375, 667], [844, 390]];
+const SIZES = [[1280, 800], [1440, 900], [1920, 1080], [1180, 820], [1080, 810], [1240, 760], [1024, 768], [1000, 700], [900, 640], [821, 1100], [820, 1180], [768, 1024], [634, 866], [560, 800], [430, 932], [390, 844], [375, 667], [844, 390]];
 const noWorld = (page) => page.evaluate(() => { window.velohaze.view.draw = () => {}; }); // only the layout is measured, and drawing big windows without a GPU is slow
 // which visible parts of the ride's display overlap, or leave the window. The banner is shown with its longest text.
 const clashes = (page) => page.evaluate(() => {
-  const cue = document.getElementById('cue'), was = cue.hidden; cue.hidden = false; cue.children[0].textContent = 'Turn down to 11'; cue.children[1].textContent = 'in 105 m, gravel ahead';
+  const cue = document.getElementById('cue'), was = cue.hidden; cue.hidden = false; cue.querySelector('b').textContent = 'Turn down to 11'; cue.querySelector('small').textContent = '(−10)'; cue.lastElementChild.textContent = 'in 105 m, gravel ahead';
   const seen = ['cue', 'top', 'lab', 'knob', 'left', 'routeHud'].map((id) => [id, document.getElementById(id)]).filter(([, e]) => e.checkVisibility({ visibilityProperty: true })).map(([id, e]) => [id, e.getBoundingClientRect()]), bad = [];
   for (const [id, r] of seen) { if (r.left < 0 || r.top < 0 || r.right > innerWidth + .5 || r.bottom > innerHeight + .5) bad.push(`${id} leaves the window`); for (const [other, q] of seen) if (id < other && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) bad.push(`${id} over ${other}`); }
   const top = document.getElementById('top'), end = top.lastElementChild.getBoundingClientRect(); if (end.right > innerWidth || top.offsetHeight !== 44) bad.push('top bar does not fit'); cue.hidden = was; return bad;

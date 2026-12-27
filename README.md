@@ -23,7 +23,8 @@ Any device that sends the standard Bluetooth heart rate works. **Using a watch?*
 | Bluetooth chest straps and armbands | Yes |
 | COROS, WHOOP, Pixel Watch 2 or newer, Fitbit Charge 6 | Yes, once you turn it on |
 | Garmin, Polar, Suunto, Amazfit | Depends on the model. Older Garmins only use ANT+, which browsers can't receive |
-| Apple Watch, Samsung Galaxy Watch | Only with another maker's app, such as HeartCast (Apple) or Heart for Bluetooth (Samsung) |
+| Apple Watch | Only with an app: HeartCast, or our own [Velohaze HR](companion/README.md), which you have to build yourself for now |
+| Samsung Galaxy Watch | Only with another maker's app, such as Heart for Bluetooth. [Ours is planned](companion/WEAR-OS.md) |
 
 This comes from the makers' help pages and other riders' reports. None of these watches has been tested with Velohaze yet.
 

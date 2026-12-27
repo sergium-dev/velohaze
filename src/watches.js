@@ -1,7 +1,7 @@
 // How to get a heart rate out of each make of watch, as plain steps. Velohaze reads the standard Bluetooth heart rate service, so the watch has to send that.
-// how: 'itself' (built in), 'app' (needs another maker's app), 'some' (depends on the model)
+// how: 'itself' (built in), 'app' (needs an app), 'some' (depends on the model)
 export const WATCHES = [
-  ['apple', 'Apple Watch', 'app', ['Apple Watch can\'t share its heart rate by itself. It needs an app, such as HeartCast.', 'Install the app on your iPhone and watch, open it on both, and start a workout in it.', 'Keep the app open on your iPhone, then choose Connect here. The iPhone may be the name you see.']],
+  ['apple', 'Apple Watch', 'app', ['Apple Watch can\'t share its heart rate by itself. It needs an app, such as HeartCast.', 'Install the app on your iPhone and watch, open it on both, and start a workout in it.', 'Keep the app open on your iPhone, then choose Connect here. The iPhone may be the name you see.', 'If you build apps yourself, Velohaze has its own: Velohaze HR, in the companion folder of the source code.']],
   ['samsung', 'Samsung Galaxy Watch', 'app', ['Galaxy Watch needs an app to share its heart rate, such as Heart for Bluetooth.', 'Install it on the watch from the Play Store, open it and start sharing.', 'Keep it open on the watch, then choose Connect here.']],
   ['garmin', 'Garmin', 'some', ['On the watch, open the Wrist Heart Rate settings and start Broadcast Heart Rate, then choose Connect here.', 'Not listed? Start a Virtual Run on the watch instead: that shares over Bluetooth. Discard the run afterwards.', 'Older Garmins only share over ANT+, which browsers can\'t receive. A Bluetooth chest strap works with any of them.']],
   ['coros', 'COROS', 'itself', ['Hold the Back button to open the Toolbox, and choose Broadcast HR.', 'Turn off Bluetooth on your phone first: the watch only keeps one connection while sharing.', 'Then choose Connect here.']],

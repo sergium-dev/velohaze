@@ -6,9 +6,10 @@ import Observation
 @MainActor @Observable
 final class Workout: NSObject {
     static let saveKey = "saveWorkoutToHealth" // off unless the rider turns it on
+    private static let wanted = "VelohazeSaveToHealth" // marks a workout the rider chose to keep
 
     private(set) var running = false
-    private(set) var busy = false
+    private(set) var busy = true // until tidyUp() is done
     private var reading: Reading?
     private var waitedLong = false
     private var failure: String?
@@ -21,7 +22,12 @@ final class Workout: NSObject {
     var bpm: Int? { reading?.bpm }
     var status: Status {
         .watch(running: running, hasReading: reading != nil, waitedLong: waitedLong,
-               phoneReachable: phone.reachable, listeners: phone.listeners, failure: failure)
+               phone: phone.state, listeners: phone.listeners, failure: failure)
+    }
+
+    override init() {
+        super.init()
+        Task { await tidyUp() }
     }
 
     func toggle() {
@@ -45,15 +51,11 @@ final class Workout: NSObject {
             setup.activityType = .cycling
             setup.locationType = .indoor
             let session = try HKWorkoutSession(healthStore: store, configuration: setup)
-            let builder = session.associatedWorkoutBuilder()
-            builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: setup)
-            session.delegate = self
-            builder.delegate = self
-            self.session = session
-            self.builder = builder
+            let builder = follow(session)
             let now = Date.now
             session.startActivity(with: now)
             try await builder.beginCollection(at: now)
+            if UserDefaults.standard.bool(forKey: Self.saveKey) { try await builder.addMetadata([Self.wanted: true]) }
             running = true
             watchForSilence()
         } catch {
@@ -63,15 +65,46 @@ final class Workout: NSObject {
         }
     }
 
+    private func follow(_ session: HKWorkoutSession) -> HKLiveWorkoutBuilder {
+        let builder = session.associatedWorkoutBuilder()
+        builder.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: session.workoutConfiguration)
+        session.delegate = self
+        builder.delegate = self
+        self.session = session
+        self.builder = builder
+        return builder
+    }
+
+    /// If the app was closed during a workout, carry on with it. If watchOS already ended that workout, it saved it too, so take it out again.
+    private func tidyUp() async {
+        defer { busy = false }
+        guard store.authorizationStatus(for: HKObjectType.workoutType()) == .sharingAuthorized else { return }
+        if let left = try? await store.recoverActiveWorkoutSession(), left.state == .running {
+            _ = follow(left)
+            running = true
+            watchForSilence()
+        }
+        await removeUnwanted()
+    }
+
+    /// Only ever touches workouts this app made, and never one the rider chose to keep.
+    private func removeUnwanted() async {
+        let ours = HKSamplePredicate.workout(HKQuery.predicateForObjects(from: .default()))
+        let found = (try? await HKSampleQueryDescriptor(predicates: [ours], sortDescriptors: []).result(for: store)) ?? []
+        let unwanted = found.filter { $0.metadata?[Self.wanted] as? Bool != true }
+        if !unwanted.isEmpty { try? await store.delete(unwanted) }
+    }
+
     private func finish(at date: Date) async {
         guard let builder else { return } // already finished
         self.builder = nil
+        let keep = builder.metadata[Self.wanted] as? Bool == true
         do {
             try await builder.endCollection(at: date)
-            if UserDefaults.standard.bool(forKey: Self.saveKey) { try await builder.finishWorkout() } else { builder.discardWorkout() }
+            if keep { try await builder.finishWorkout() } else { builder.discardWorkout() }
         } catch {
             builder.discardWorkout()
-            if UserDefaults.standard.bool(forKey: Self.saveKey) { failure = "The workout couldn't be saved." }
+            if keep { failure = "The workout couldn't be saved." }
         }
         clear()
     }

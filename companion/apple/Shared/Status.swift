@@ -2,6 +2,7 @@ import Foundation
 
 enum BluetoothState { case starting, on, off, notAllowed, unsupported }
 enum WatchState { case unknown, notPaired, appMissing, ready }
+enum PhoneState { case trying, answering, silent }
 
 /// The one line shown under the heart rate.
 struct Status: Equatable {
@@ -28,7 +29,7 @@ struct Status: Equatable {
         return Status(text: "Connected.", tone: .good)
     }
 
-    static func watch(running: Bool, hasReading: Bool, waitedLong: Bool, phoneReachable: Bool, listeners: Int, failure: String? = nil) -> Status {
+    static func watch(running: Bool, hasReading: Bool, waitedLong: Bool, phone: PhoneState, listeners: Int, failure: String? = nil) -> Status {
         if let failure { return Status(text: failure, tone: .problem) }
         if !running { return Status(text: "Open Velohaze HR on your iPhone too.", tone: .waiting) }
         if !hasReading {
@@ -36,7 +37,10 @@ struct Status: Equatable {
                 ? Status(text: "No heart rate. Tighten the band, and check Health access.", tone: .problem)
                 : Status(text: "Finding your heart rate…", tone: .waiting)
         }
-        if !phoneReachable { return Status(text: "Can't reach your iPhone.", tone: .problem) }
-        return listeners > 0 ? Status(text: "Connected.", tone: .good) : Status(text: "Choose Connect in Velohaze.", tone: .waiting)
+        switch phone {
+        case .trying: return Status(text: "Looking for your iPhone…", tone: .waiting)
+        case .silent: return Status(text: "Open Velohaze HR on your iPhone.", tone: .problem)
+        case .answering: return listeners > 0 ? Status(text: "Connected.", tone: .good) : Status(text: "Choose Connect in Velohaze.", tone: .waiting)
+        }
     }
 }

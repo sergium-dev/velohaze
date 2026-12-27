@@ -5,6 +5,8 @@ struct VelohazeHRWatchApp: App {
     @State private var workout = Workout()
 
     var body: some Scene {
-        WindowGroup { WatchView(workout: workout) }
+        WindowGroup {
+            NavigationStack { WatchView(workout: workout) } // keeps the clock readable while scrolling
+        }
     }
 }

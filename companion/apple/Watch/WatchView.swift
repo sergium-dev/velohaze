@@ -26,6 +26,7 @@ struct WatchView: View {
 
                 Toggle("Save workout to Health", isOn: $saves)
                     .font(.footnote)
+                    .disabled(workout.running) // chosen before you start, so an interrupted workout still follows it
                     .padding(.top, 12)
             }
             .padding(.horizontal, 4)

@@ -28,9 +28,17 @@ struct LinkTests {
     }
 
     @Test func theWatchNeverSaysConnectedWithoutAReading() {
-        #expect(Status.watch(running: true, hasReading: false, waitedLong: false, phoneReachable: true, listeners: 1).tone == .waiting)
-        #expect(Status.watch(running: true, hasReading: false, waitedLong: true, phoneReachable: true, listeners: 1).tone == .problem)
-        #expect(Status.watch(running: true, hasReading: true, waitedLong: false, phoneReachable: false, listeners: 1).tone == .problem)
-        #expect(Status.watch(running: true, hasReading: true, waitedLong: false, phoneReachable: true, listeners: 1).tone == .good)
+        #expect(Status.watch(running: true, hasReading: false, waitedLong: false, phone: .answering, listeners: 1).tone == .waiting)
+        #expect(Status.watch(running: true, hasReading: false, waitedLong: true, phone: .answering, listeners: 1).tone == .problem)
+    }
+
+    @Test func theWatchOnlySaysConnectedWhenTheIPhoneAnswers() {
+        func tone(_ phone: PhoneState, _ listeners: Int) -> Status.Tone {
+            Status.watch(running: true, hasReading: true, waitedLong: false, phone: phone, listeners: listeners).tone
+        }
+        #expect(tone(.trying, 1) == .waiting)
+        #expect(tone(.silent, 1) == .problem)
+        #expect(tone(.answering, 0) == .waiting)
+        #expect(tone(.answering, 1) == .good)
     }
 }

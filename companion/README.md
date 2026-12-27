@@ -14,7 +14,7 @@ Apple Watch  --WatchConnectivity-->  iPhone  --Bluetooth heart rate service-->  
 
 The watch runs an indoor cycling workout, which keeps its heart rate sensor on. The iPhone then looks like a chest strap to any app that reads one.
 
-- **The workout is thrown away** when you tap Stop, unless you turn on **Save workout to Health** on the watch. Apple asks for permission to write workouts either way, because no workout can run without it.
+- **The workout is thrown away** when you tap Stop, unless you turn on **Save workout to Health** on the watch before you start. If the app is closed mid-workout, watchOS may save it by itself; the app removes it the next time you open it. Apple asks for permission to write workouts either way, because no workout can run without it.
 - The watch itself may still keep its own heart rate readings in Health, as it does all day.
 - **Anyone nearby can connect** while the app is sharing, as with any Bluetooth heart rate strap.
 - After 12 seconds without a reading, both screens show `--` and nothing is sent.
@@ -23,7 +23,7 @@ The watch runs an indoor cycling workout, which keeps its heart rate sensor on. 
 
 Checked on 2026-12-27:
 
-- [Apple's documentation](https://developer.apple.com/documentation/corebluetooth/cbperipheralmanager) says an app can't advertise Bluetooth services on watchOS. The 27.3 SDK headers agree: they mark the calls that create the manager, the service and the characteristic as unavailable on watchOS.
+- [Apple's documentation](https://developer.apple.com/documentation/corebluetooth/cbperipheralmanager) says an app can't advertise Bluetooth services on watchOS. The 27.3 SDK headers agree: the compiler refuses the calls that create the manager, the service and the characteristic as "unavailable in watchOS".
 - [watch-hr-bridge](https://github.com/andrewhdurnford/watch-hr-bridge) does it from the watch by calling those same methods through the Objective-C runtime, which the compiler can't check. HeartBLE on the App Store also says it needs no phone.
 
 So it seems possible, but Apple doesn't support it. A watchOS update could stop it, and App Review could refuse it. We haven't tried it on a real watch. The iPhone route uses only supported calls.
@@ -48,19 +48,20 @@ With a free Apple Account the app stops opening after 7 days. Press Run again to
 
 ## Test it with a real watch
 
-Simulators have no Bluetooth, so these can only be checked on real devices.
+Not done yet. Simulators have no Bluetooth, and in the iOS 27.3 simulator the link between watch and iPhone didn't start either (Apple's own service failed). So these can only be checked on real devices.
 
 1. Open Velohaze HR on the iPhone and allow Bluetooth.
-2. Open it on the watch, tap **Start** and allow Health access. A number should appear on both within about 20 seconds.
+2. Open it on the watch and tap **Start**. When it asks for Health access, turn on both switches: they start off. For how much to share, the past 30 days is enough. A number should appear on both within about 20 seconds.
 3. Open Velohaze in Chrome or Edge on the computer. Next to **Heart rate**, choose **Connect** and pick **Velohaze HR**. It may show your iPhone's name instead.
 4. Both screens should say **Connected**, and the number in Velohaze should match the watch.
 5. Lock the iPhone and lower your wrist for five minutes. The number should keep changing.
 6. Turn the iPhone's Bluetooth off and on again. Velohaze should reconnect by itself.
 7. Loosen the watch. Within about 12 seconds of the last reading, the number should disappear, not freeze.
 8. Tap **Stop**. Check that Fitness on the iPhone has no new workout.
-9. Turn on **Save workout to Health**, start and stop again, and check that there is one this time.
+9. Start again, close the app from the watch's app switcher, and open it. It should carry on or be ready to start, and Fitness should still have no new workout.
+10. Turn on **Save workout to Health**, start and stop again, and check that there is one this time.
 
-Step 5 matters most. The iPhone can only be found by a new device while the app is on screen, but once connected it should keep going in the background.
+Steps 2 and 5 matter most. The iPhone can only be found by a new device while the app is on screen, but once connected it should keep going in the background.
 
 ## Tests
 

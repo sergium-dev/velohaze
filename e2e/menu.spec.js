@@ -21,3 +21,13 @@ test('nothing made for testing is in sight', async ({ page }) => { await page.go
 test('every screen fits the window without sideways scrolling', async ({ page }) => {
   await page.goto('/?workout=high-gear#ready'); for (const [width, height] of [[1280, 800], [390, 844], [320, 568], [844, 390]]) { await page.setViewportSize({ width, height }); for (const s of ['home', 'routes', 'distance', 'workouts', 'ready', 'settings']) { await page.evaluate((x) => { location.hash = x; }, s); await expect(page.locator(`#${s}`)).toBeVisible(); expect(await page.evaluate((x) => { const e = document.querySelector(`#${x} .scroll`); return Math.max(e.scrollWidth - e.clientWidth, document.getElementById('menu').scrollWidth - document.getElementById('menu').clientWidth); }, s), `${s} at ${width}x${height}`).toBeLessThanOrEqual(0); } }
 });
+test('Back and Forward keep each screen as it was opened', async ({ page }) => {
+  const other = page.locator('#otherRoads'), at = (id) => expect(page.locator(`#${id}`)).toBeVisible(), back = () => page.locator('.screen:not([hidden]) .back').click();
+  await page.goto('/'); await page.click('#toFree'); await at('ready'); await page.click('#newRoad'); await expect(other).toBeVisible(); await page.goBack(); await at('ready'); await page.goForward(); await expect(other).toBeVisible(); await back(); await at('ready'); await back(); await at('home');
+  await page.click('#toRoutes'); await at('routes'); await expect(other).toBeHidden(); await back(); await at('home'); await page.click('#toWorkouts'); await back(); await at('home');
+  await page.click('#toFree'); await page.click('#setKnob'); await expect(page.locator('#flat')).toBeFocused(); await page.goBack(); await at('ready'); await back(); await page.click('#toSettings'); await back(); await at('home');
+  await page.click('#toFree'); await page.click('#newRoad'); await page.reload(); await at('routes'); await expect(other).toBeHidden(); await back(); await at('home');
+});
+test('Escape leaves a number field first, and the screen after that', async ({ page }) => {
+  for (const [screen, id] of [['distance', 'tripKm'], ['settings', 'ftp']]) { await page.goto('/'); await page.goto(`/#${screen}`); const field = page.locator(`#${id}`); await field.fill('55'); await page.keyboard.press('Escape'); await expect(field).not.toBeFocused(); await expect(field).toBeVisible(); await expect(field).toHaveValue('55'); await page.keyboard.press('Escape'); await expect(page.locator('#home')).toBeVisible(); }
+});

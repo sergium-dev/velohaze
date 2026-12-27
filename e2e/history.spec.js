@@ -35,3 +35,9 @@ test('old rides without extras are shown, and nothing sticks out on any screen',
   await page.goto('/#history'); await page.getByRole('radio', { name: 'All time' }).check(); await expect(page.locator('#rideList details')).toHaveCount(3); await expect(page.locator('#bests')).toContainText('1 h 30'); await page.locator('#rideList summary').last().click(); await expect(page.locator('#rideList details[open]')).not.toContainText(/NaN|undefined|null/); await expect(page.locator('#histNumbers')).not.toContainText(/NaN|undefined|Infinity/);
   for (const [width, height] of [[1280, 800], [820, 1180], [390, 844], [320, 568], [844, 390]]) { await page.setViewportSize({ width, height }); const wide = await page.evaluate(() => { const H = document.getElementById('history'); return [H.scrollWidth - H.clientWidth, H.scrollHeight - Math.ceil(H.firstElementChild.getBoundingClientRect().height)]; }); expect(wide[0], `${width} wide`).toBe(0); expect(wide[1], `nothing hangs below at ${width}`).toBeLessThanOrEqual(1); }
 });
+
+test('missing numbers lead to Settings, and Back leads to the history again', async ({ page }) => {
+  await page.goto('/'); await add(page, [[1, 10, 200]], null); await page.click('#toHistory'); await expect(page.locator('#history')).not.toContainText('Your zones'); const open = page.locator('#shapeSettings'); await expect(open).toBeVisible(); await open.click();
+  await expect(page.locator('#ftp')).toBeFocused(); await expect(page.locator('#history')).toBeHidden(); await page.locator('#settings .back').click(); await expect(page.locator('#histTitle')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to menu' }).click(); await expect(page.locator('#home')).toBeVisible(); await expect(page.locator('#toHistory')).toBeFocused();
+});

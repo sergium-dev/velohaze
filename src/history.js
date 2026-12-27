@@ -20,12 +20,12 @@ const POWERS = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO₂ max', 'Ana
 const some = (n, most) => { const step = Math.ceil(n / most); return Array.from({ length: Math.ceil(n / step) }, (_, i) => i * step); }; // evenly spread places for labels
 const wide = (box) => (box.clientWidth > 460 ? 6 : 4);
 
-// body() gives { maxHr, ftp }; setFtp(watts) stores one; stats(dl, totals) fills in a ride's numbers; steps(workout) lists a workout's steps or gives null; files(getRide, say) makes the download buttons; name(ride) is its line in the list
-export function createHistory({ body, setFtp, stats, steps, files, name }) {
+// body() gives { maxHr, ftp }; setFtp(watts) stores one; openSettings() leaves for the Settings screen; stats(dl, totals) fills in a ride's numbers; steps(workout) lists a workout's steps or gives null; files(getRide, say) makes the download buttons; name(ride) is its line in the list
+export function createHistory({ body, setFtp, openSettings, stats, steps, files, name }) {
   let rides = [], range = 'quarter', shown = PAGE, turn = 0, counting = null; // counting: whether the simulated bike counts; null until chosen
   for (const [k, text] of Object.entries(RANGES)) { const l = el('label', '', ''), i = el('input'); i.type = 'radio'; i.name = 'range'; i.value = k; i.checked = k === range; l.append(i, el('span', '', text)); $('range').append(l); }
   for (const [k, [text]] of Object.entries(VOLUME)) $('volume').append(new Option(text, k)); for (const [k, [text]] of Object.entries(TREND)) $('trend').append(new Option(text, k));
-  $('range').onchange = (e) => { range = e.target.value; shown = PAGE; draw(); }; $('counts').onchange = (e) => { counting = e.target.checked; shown = PAGE; draw(); }; $('volume').onchange = $('trend').onchange = () => draw(false); $('moreRides').onclick = () => { shown += PAGE; list(); };
+  $('shapeSettings').onclick = $('zonesSettings').onclick = () => openSettings(); $('range').onchange = (e) => { range = e.target.value; shown = PAGE; draw(); }; $('counts').onchange = (e) => { counting = e.target.checked; shown = PAGE; draw(); }; $('volume').onchange = $('trend').onchange = () => draw(false); $('moreRides').onclick = () => { shown += PAGE; list(); };
   const say = (text) => { $('rideMsg').textContent = text; }, included = () => (counting ?? !rides.some((r) => !r.simulated) ? rides : rides.filter((r) => !r.simulated)); let now, view;
 
   function tiles() {
@@ -41,7 +41,7 @@ export function createHistory({ body, setFtp, stats, steps, files, name }) {
   }
   function shape() {
     const { ftp } = body(), all = condition(included(), ftp, now), guess = guessFtp(included(), now), offer = guess >= 50 && guess <= 500 && (!ftp || guess > ftp);
-    $('ftpTip').hidden = !offer && !!all; $('useFtp').hidden = !offer; $('ftpSay').textContent = offer ? `Your best 20 minutes suggest an FTP of about ${guess} W.${all ? '' : ' With an FTP, this shows your fitness, fatigue and form.'}` : 'Set your FTP under Your zones in the menu to see this. FTP is the most watts you can hold for an hour.'; $('useFtp').onclick = () => { setFtp(guess); draw(); $('histTitle').focus(); };
+    $('ftpTip').hidden = !offer && !!all; $('useFtp').hidden = !offer; $('shapeSettings').hidden = offer; $('ftpSay').textContent = offer ? `Your best 20 minutes suggest an FTP of about ${guess} W.${all ? '' : ' With an FTP, this shows your fitness, fatigue and form.'}` : 'Set your FTP in Settings to see this. FTP is the most watts you can hold for an hour.'; $('useFtp').onclick = () => { setFtp(guess); draw(); $('histTitle').focus(); };
     $('shapeNow').hidden = $('shapeHint').hidden = !all; if (!all) { $('shapeChart').replaceChildren(); return; }
     const last = all[all.length - 1], days = all.filter((d) => d.date >= view.start), n = days.length, f = Math.round(last.form), xs = days.map((_, i) => (n > 1 ? i / (n - 1) : 0.5));
     $('shapeNow').replaceChildren(...[['Fitness', num(last.fitness), 'fit'], ['Fatigue', num(last.fatigue), 'tired'], ['Form', f > 0 ? `+${f}` : String(f || 0), '']].map(([k, v, cls]) => { const t = el('div'); t.append(el('dt', cls && `key ${cls}`, k), el('dd', '', v)); return t; }));
@@ -55,7 +55,7 @@ export function createHistory({ body, setFtp, stats, steps, files, name }) {
   }
   function zones() {
     let any = false; for (const [key, box, names] of [['powerZones', 'powerZones', POWERS], ['heartZones', 'heartZones', HEARTS]]) { const z = zoneTime(view.rides, key), all = z?.reduce((a, b) => a + b, 0); $(box).hidden = !all; if (!all) continue; any = true; meters($(`${box}Bars`), z.map((s, i) => [`${i + 1} ${names[i]}`, s / all, `${hours(s)}, ${Math.round(s / all * 100)}%`])); }
-    $('zonesHint').textContent = any ? 'Counts rides done after you set your zones.' : 'Set your FTP and highest heart rate under Your zones in the menu. Rides after that show up here.';
+    $('zonesSettings').hidden = any; $('zonesHint').textContent = any ? 'Counts rides done after you set your zones.' : 'Set your FTP and highest heart rate in Settings. Rides after that show up here.';
   }
   function bests() {
     const b = records(view.rides), watts = (v) => `${num(v)} W`, rows = [...EFFORT.map((t, i) => [`Best ${t}`, b.power[i], watts]), ['Longest ride', b.distance, kms], ['Longest time', b.time, hours], ['Most climbing', b.up, (v) => `${num(v)} m`], ['Top speed', b.speed, (v) => `${num(v * 3.6, 1)} km/h`]];

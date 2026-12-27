@@ -17,6 +17,7 @@ test('shortcuts work with Caps Lock on, and are listed', async ({ page, hasTouch
 test('muting goes back to the sound you had', async ({ page }) => {
   await page.goto('/#settings'); await page.locator('#sound').selectOption('ambient'); await page.goto('/#ready'); await page.locator('#simulate').click(); const mode = () => inPage(page, () => window.velohaze.audio.state.mode);
   await page.keyboard.press('m'); expect(await mode()).toBe('off'); await page.keyboard.press('m'); expect(await mode()).toBe('ambient'); await page.locator('#pause').click(); await page.getByLabel('Sound').last().selectOption('off'); await page.locator('#resume').click(); expect(await mode()).toBe('off'); await page.keyboard.press('m'); expect(await mode()).toBe('ambient');
+  await page.locator('#pause').click(); await page.getByRole('button', { name: 'Mute', exact: true }).click(); expect(await mode()).toBe('off'); await page.getByRole('button', { name: 'Unmute' }).click(); expect(await mode()).toBe('ambient'); await expect(page.locator('#sound2')).toHaveValue('ambient');
 });
 test('a file held over the menu shows where to drop it', async ({ page }) => {
   await page.goto('/#ready'); const over = () => inPage(page, () => { const d = new DataTransfer(); d.items.add(new File(['x'], 'a.gpx')); dispatchEvent(new DragEvent('dragover', { dataTransfer: d, cancelable: true })); });

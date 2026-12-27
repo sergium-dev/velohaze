@@ -87,9 +87,10 @@ export function makeCues(route, prefs) {
 export function cueIndex(cues, s) { let a = 0, b = cues.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (cues[m].s <= s) a = m; else b = m - 1; } return a; }
 
 // Speed from power: gravity, rolling resistance, air. Speeds in m/s, gradient in %.
+const CRAWL = 0.3; // m/s. Power over speed has no limit at a standstill, so below this the legs push as hard as they do here
 export function forces(v, power, grade, mass, surface = 'road', tuck = v > 11 && power < 40 ? 0.24 : 0.34) { // newtons: push drives, the rest hold back (hill is negative going down)
   const th = Math.atan(grade / 100);
-  return { push: Math.min(power * 0.97 / Math.max(v, 1), 300), hill: mass * 9.81 * Math.sin(th), roll: v > 0.05 ? mass * 9.81 * (surface === 'gravel' ? 0.008 : 0.005) : 0, air: 0.6 * tuck * v * v };
+  return { push: Math.min(power * 0.97 / Math.max(v, CRAWL), 300), hill: mass * 9.81 * Math.sin(th), roll: v > 0.05 ? mass * 9.81 * (surface === 'gravel' ? 0.008 : 0.005) : 0, air: 0.6 * tuck * v * v };
 }
 export function stepSpeed(v, power, grade, mass, dt, surface = 'road') {
   const tuck = v > 11 && power < 40 ? 0.24 : 0.34;

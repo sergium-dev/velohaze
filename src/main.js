@@ -2,6 +2,7 @@ import { ROUTES, makeRoute, makeCues, cueIndex, roadAt, stepSpeed, stepFlow, new
 import { createRenderer } from './render.js';
 import { createAudio } from './audio.js';
 import { simulatedBike, bluetoothBike, heartRateMonitor, heartOf, balanceOf, takeBeats } from './bike.js';
+import { WATCHES } from './watches.js';
 import { heartZone, summary, mainZone } from './metrics.js';
 import { createRecorder } from './record.js';
 import { saveRide, listRides, loadSamples, deleteRide, saveRoute, listRoutes, deleteRoute } from './store.js';
@@ -15,14 +16,15 @@ const SOUNDS = { lofi: 'Lo-fi music', ambient: 'Ambient music', synthwave: 'Synt
 const opts = new URLSearchParams(location.search); // for testing: ?test&ride=stage&at=40000&auto&flow=1
 
 let saved = {}; try { saved = JSON.parse(localStorage.velohaze || '{}'); } catch {}
-const save = () => { try { localStorage.velohaze = JSON.stringify({ route: route.kind, sound: $('sound').value, flat: $('flat').value, climb: $('climb').value, mass: $('mass').value, maxHr: $('maxHr').value, ftp: $('ftp').value, first }); } catch {} };
+const save = () => { try { localStorage.velohaze = JSON.stringify({ route: route.kind, sound: $('sound').value, flat: $('flat').value, climb: $('climb').value, mass: $('mass').value, watch: $('watch').value, maxHr: $('maxHr').value, ftp: $('ftp').value, first }); } catch {} };
 function addRow(k, r) {
   const l = document.createElement('label'); l.className = 'route'; l.innerHTML = '<input type="radio" name="route"><b></b><span></span><small></small>';
   l.children[0].value = k; l.children[1].textContent = r.name; l.children[2].textContent = r.km + ' km'; l.children[3].textContent = r.about; $('routes').append(l);
 }
 for (const [k, r] of Object.entries(ROUTES)) addRow(k, r);
 for (const [id, names] of [['sound', SOUNDS], ['sound2', SHORT]]) for (const [k, v] of Object.entries(names)) $(id).append(new Option(v, k));
-for (const k of ['flat', 'climb', 'mass', 'maxHr', 'ftp']) if (saved[k]) $(k).value = saved[k];
+$('watch').append(...WATCHES.map((w) => new Option(w.name, w.id)));
+for (const k of ['flat', 'climb', 'mass', 'maxHr', 'ftp', 'watch']) if (saved[k]) $(k).value = saved[k];
 $('sound').value = SOUNDS[saved.sound] ? saved.sound : 'lofi';
 
 let first = opts.has('first') || !!saved.first; // riding in first person
@@ -130,12 +132,15 @@ function heartBox() {
 }
 async function pair(all) {
   const bs = [$('heartGo'), $('heartAll')]; for (const b of bs) b.disabled = true; heartSays = 'Choose your monitor. Wear it so it wakes up.'; heartBox();
-  try { monitor = await heartRateMonitor(all, () => heartBox()); heartSays = ''; $('heartAll').hidden = true; }
-  catch (e) { heartSays = e.name === 'NotFoundError' ? 'No monitor chosen.' : `Couldn't connect: ${e.message}`; $('heartAll').hidden = false; }
+  try { monitor = await heartRateMonitor(all, () => heartBox(), (name) => { heartSays = `Connecting to ${name}. If your watch asks, accept it there.`; heartBox(); }); heartSays = ''; $('watchHelp').open = false; $('heartAll').hidden = true; }
+  catch (e) { heartSays = e.name === 'NotFoundError' ? 'No monitor chosen.' : e.notSharing ? e.message : `Couldn't connect: ${e.message}`; if (e.notSharing || e.name === 'NotFoundError') $('watchHelp').open = true; $('heartAll').hidden = false; }
   for (const b of bs) b.disabled = false; heartBox();
 }
 $('heartGo').onclick = async () => { heartSays = ''; const m = monitor; if (!m) return pair(false); if (!m.lost) { m.stop(); monitor = null; heartBox(); return; } $('heartGo').disabled = true; m.lost = false; await m.reconnect(); $('heartGo').disabled = false; heartBox(); };
 $('heartAll').onclick = () => pair(true); heartBox();
+if (!$('watch').value) $('watch').value = WATCHES[0].id; /* a make that is no longer listed */
+const steps = () => $('watchSteps').replaceChildren(...WATCHES.find((w) => w.id === $('watch').value).steps.map((s) => Object.assign(document.createElement('li'), { textContent: s })));
+$('watch').onchange = () => { steps(); save(); }; steps();
 function hudHeart() {
   const h = heart(), m = monitor, shown = !!(h || m || bike.heartAt > 0), low = [m, bike].find((x) => x?.connected && x.battery !== null && x.battery < 20), z = heartZone(h?.bpm, body().maxHr), bal = balanceOf(bike);
   $('heartRow').hidden = !shown; $('hud').classList.toggle('heart', shown); put('bpm', h ? String(h.bpm) : '–');

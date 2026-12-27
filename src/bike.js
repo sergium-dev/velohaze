@@ -2,14 +2,14 @@
 import { short, indoorBike, cyclingPower, speedCadence, perMinute, heartRate, battery } from './decode.js';
 import { clamp, simPower } from './world.js';
 const uuid = (h) => `0000${h}-0000-1000-8000-00805f9b34fb`;
-const FRESH = 5000; // ms a reading stays good. After that it is better to show nothing than a frozen number
+const FRESH = 5000, BEAT = 12000; // ms a reading stays good. After that it is better to show nothing than a frozen number. Some watches only send a heart rate every few seconds
 const pulse = () => ({ heartRate: null, heartAt: -1e9, beats: [], battery: null }), balance = () => ({ balance: null, balanceAt: -1e9 });
 function beat(b, d) { // takes in one heart rate message
   const now = performance.now(); b.heartRate = d.heartRate > 0 ? d.heartRate : null; if (b.heartRate) b.heartAt = now;
   for (const ms of d.rr || []) b.beats.push([now, Math.round(ms)]); if (b.beats.length > 60) b.beats.splice(0, b.beats.length - 60);
 }
 // The best heart rate right now: the monitor's, or the bike's while the monitor is silent
-export function heartOf(monitor, bike, now = performance.now()) { for (const from of [monitor, bike]) if (from?.heartRate > 0 && now - from.heartAt < FRESH) return { bpm: from.heartRate, from }; return null; }
+export function heartOf(monitor, bike, now = performance.now()) { for (const from of [monitor, bike]) if (from?.heartRate > 0 && now - from.heartAt < BEAT) return { bpm: from.heartRate, from }; return null; }
 export const balanceOf = (bike, now = performance.now()) => (bike && bike.balance !== null && now - bike.balanceAt < FRESH ? bike.balance : null);
 export function takeBeats(from, now = performance.now()) { const all = from.beats.splice(0).filter(([at]) => now - at < 2500).map(([, ms]) => ms); return all.length ? all : null; } // each gap is handed out once; old ones, from a pause, are dropped
 const base = () => ({ power: 0, cadence: 0, level: null, sendsLevel: false, max: 11, at: 0, name: '', connected: true, ...pulse(), ...balance() });
@@ -43,7 +43,7 @@ export async function bluetoothBike(all, onStatus) {
     stop() { b.closed = true; dev.gatt.disconnect(); } };
   const got = (chr, v) => {
     const now = performance.now();
-    if (chr === '2ad2') { const d = indoorBike(v); if (d.power !== undefined) { b.power = Math.max(0, d.power); b.fromMachine = now; b.at = now; } if (d.cadence !== undefined) { b.cadence = d.cadence; b.at = now; } if (d.resistance !== undefined) { b.sendsLevel = true; b.level = d.resistance > b.max ? Math.round(d.resistance / 10) : d.resistance; } if (d.heartRate > 0 && now - b.ownHeart > FRESH) beat(b, d); }
+    if (chr === '2ad2') { const d = indoorBike(v); if (d.power !== undefined) { b.power = Math.max(0, d.power); b.fromMachine = now; b.at = now; } if (d.cadence !== undefined) { b.cadence = d.cadence; b.at = now; } if (d.resistance !== undefined) { b.sendsLevel = true; b.level = d.resistance > b.max ? Math.round(d.resistance / 10) : d.resistance; } if (d.heartRate > 0 && now - b.ownHeart > BEAT) beat(b, d); }
     else if (chr === '2a37') { b.ownHeart = now; beat(b, heartRate(v)); }
     else if (chr === '2a19') b.battery = battery(v) ?? null;
     else if (chr === '2a63' || chr === '2a5b') {
@@ -69,17 +69,19 @@ export async function bluetoothBike(all, onStatus) {
   return b;
 }
 
-export async function heartRateMonitor(all, onStatus) { // chest straps, armbands, and watches set to broadcast
+export async function heartRateMonitor(all, onStatus, onChosen = () => {}) { // chest straps, armbands, and watches set to broadcast
   const optionalServices = ['180d', '180f'].map(uuid), dev = await navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices } : { filters: [{ services: [uuid('180d')] }], optionalServices });
   const h = { ...pulse(), name: dev.name || 'Heart rate monitor', connected: true, closed: false, stop() { h.closed = true; dev.gatt.disconnect(); } };
+  onChosen(h.name);
+  const listen = async (c) => { for (let i = 0; ; i++) try { return await c.startNotifications(); } catch (e) { if (i === 5 || h.closed || dev.gatt.connected === false) throw e; await new Promise((ok) => setTimeout(ok, 1500)); } }; // some watches refuse until you've accepted on the watch
   async function open() {
-    const server = await dev.gatt.connect(), keep = (h.chars = []); let live = 0;
-    for (const s of await server.getPrimaryServices()) for (const c of await s.getCharacteristics().catch(() => [])) {
+    const server = await dev.gatt.connect(), keep = (h.chars = []); let live = 0, refused = false;
+    for (const s of await server.getPrimaryServices().catch((e) => { if (e.name === 'NotFoundError') return []; throw e; })) for (const c of await s.getCharacteristics().catch(() => [])) {
       const chr = short(c.uuid), got = chr === '2a37' ? (v) => beat(h, heartRate(v)) : chr === '2a19' ? (v) => { h.battery = battery(v) ?? null; } : null; if (!got) continue;
       if (chr === '2a19') try { got(await c.readValue()); } catch {}
-      try { await c.startNotifications(); c.oncharacteristicvaluechanged = (e) => got(e.target.value); keep.push(c); if (chr === '2a37') live++; } catch {}
+      try { await (chr === '2a37' ? listen(c) : c.startNotifications()); c.oncharacteristicvaluechanged = (e) => got(e.target.value); keep.push(c); if (chr === '2a37') live++; } catch { if (chr === '2a37') refused = true; }
     }
-    if (!live) throw new Error('This device isn\'t sending a heart rate.'); h.connected = true;
+    if (!live) throw Object.assign(new Error(refused ? `${h.name} didn't accept the connection. Try again, and confirm on the watch if it asks.` : `${h.name} isn't sharing a heart rate yet.`), { notSharing: true }); h.connected = true;
   }
   stay(dev, h, open, onStatus, () => { h.heartRate = null; });
   try { await open(); } catch (e) { h.closed = true; dev.gatt.disconnect(); throw e; }

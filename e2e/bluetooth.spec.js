@@ -47,3 +47,13 @@ test('a heart rate monitor is shown, recorded, exported and kept for the next ri
 test('changing your mind about the monitor offers every device', async ({ page }) => {
   await page.addInitScript(() => { Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { requestDevice: async () => { throw new DOMException('no', 'NotFoundError'); } } }); }); await page.goto('/'); await page.getByRole('button', { name: 'Connect', exact: true }).click(); await expect(page.locator('#heartState')).toHaveText('No monitor chosen.'); await expect(page.locator('#heartAll')).toBeVisible();
 });
+
+test('watch owners get steps for their make, and a watch that is not sharing says so', async ({ page }) => {
+  await page.addInitScript(() => {
+    const dev = { name: 'Quiet watch', addEventListener() {}, gatt: { connected: true, connect: async () => ({ getPrimaryServices: async () => { throw new DOMException('No Services found in device.', 'NotFoundError'); } }), disconnect() {} } };
+    Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: { requestDevice: async () => dev } });
+  });
+  await page.goto('/'); await page.getByText('Using a watch?').click(); const make = page.getByLabel('Make of watch'), steps = page.locator('#watchSteps'); await expect(steps).toContainText('HeartCast');
+  for (const [name, says] of [['Samsung Galaxy Watch', 'Heart for Bluetooth'], ['Garmin', 'Virtual Run'], ['COROS', 'Broadcast HR']]) { await make.selectOption({ label: name }); await expect(steps).toContainText(says); }
+  await page.reload(); await expect(make).toHaveValue('coros'); await expect(steps).toBeHidden(); await page.getByRole('button', { name: 'Connect', exact: true }).click(); await expect(page.locator('#heartState')).toHaveText('Quiet watch isn\'t sharing a heart rate yet.'); await expect(steps).toBeVisible(); await expect(page.locator('#heartAll')).toBeVisible();
+});

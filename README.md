@@ -14,7 +14,18 @@ Press V, or choose **First person**, to ride through the rider's eyes. M mutes, 
 
 ## Heart rate and training numbers
 
-All optional. In the menu or on the pause screen, choose **Connect** next to **Heart rate** to pair a Bluetooth chest strap, armband or watch. Watches usually need heart rate broadcasting turned on first. The monitor stays connected between rides and reconnects by itself. If your bike sends a heart rate, that is used while the monitor is silent. After 5 seconds without a reading, nothing is shown or recorded.
+All optional. In the menu or on the pause screen, choose **Connect** next to **Heart rate** to pair a Bluetooth chest strap, armband or watch. The monitor stays connected between rides and reconnects by itself. If your bike sends a heart rate, that is used while the monitor is silent. After 12 seconds without a reading, nothing is shown or recorded.
+
+Any device that sends the standard Bluetooth heart rate works. **Using a watch?** in the app has the steps for each make:
+
+| Make | Shares its heart rate? |
+| --- | --- |
+| Bluetooth chest straps and armbands | Yes |
+| COROS, WHOOP, Pixel Watch 2 or newer, Fitbit Charge 6 | Yes, once you turn it on |
+| Garmin, Polar, Suunto, Amazfit | Depends on the model. Older Garmins only use ANT+, which browsers can't receive |
+| Apple Watch, Samsung Galaxy Watch | Only with another maker's app, such as HeartCast (Apple) or Heart for Bluetooth (Samsung) |
+
+This comes from the makers' help pages and other riders' reports. None of these watches has been tested with Velohaze yet.
 
 - **While riding:** heart rate, a warning when the monitor's battery is under 20%, and left and right balance if your power meter says which leg is which.
 - **Your zones:** enter your highest heart rate for zones 1 to 5, and your FTP for power zones, intensity and training stress.
@@ -50,6 +61,7 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage.
 - `src/compose.js`: writes the music bar by bar, following set rules and chance
 - `src/audio.js`: plays the music, wind, rain, tyres, freewheel, birds and crickets, all synthesised
 - `src/bike.js`, `src/decode.js`: Bluetooth bikes, heart rate monitors and the simulated bike. Nothing is written to any of them.
+- `src/watches.js`: the steps for each make of watch
 - `src/metrics.js`: zones, normalized power, intensity and training stress
 - `src/record.js`, `src/store.js`: one reading a second, saved every 5 seconds in the browser's own database
 - `src/place.js`: how far you have got on each route

@@ -29,3 +29,9 @@ test('haze clears on a match, holds during grace, closes when wrong', () => {
   const f = W.newFlow(), at = (level, sec, cue = 0) => { for (let i = 0; i < sec * 10; i++) W.stepFlow(f, { level, target: 5, cue, speed: 6, pedalling: true }, 0.6, 0.1); return f.flow; };
   assert.ok(at(5, 30) > 0.95); const before = f.flow; assert.equal(at(2, 8, 1), before); assert.ok(at(2, 20, 1) < 0.35); const low = f.flow; at(4, 10, 1); assert.ok(f.flow <= low && f.flow > low - 0.2); assert.ok(at(null, 30, 1) === 0);
 });
+
+test('steep starts: you reach your climbing speed within seconds, and any pedalling moves you', () => {
+  const after = (p, g, secs, dt = 0.05) => { let v = 0; for (let t = 0; t < secs; t += dt) v = W.stepSpeed(v, p, g, 85, dt); return v * 3.6; };
+  for (const [p, g] of [[68, 7.3], [68, 12], [100, 7.3], [150, 10], [60, 15], [120, 20], [40, 5]]) { const end = steady(p, g); assert.ok(end > 1, `${p} W on ${g}% moves`); assert.ok(after(p, g, 5) > end * 0.8, `${p} W on ${g}%: ${after(p, g, 5).toFixed(1)} of ${end.toFixed(1)} km/h after 5 s`); assert.ok(Math.abs(after(p, g, 20, 0.05) - after(p, g, 20, 1 / 60)) < 0.05, 'same at any frame rate'); }
+  assert.equal(after(0, 8, 5), 0, 'no pedalling, no moving'); assert.ok(after(150, 0, 2) < 12, 'a flat start is still a push off, not a jump');
+});

@@ -1,0 +1,15 @@
+// How to get a heart rate out of each make of watch, as plain steps. Velohaze reads the standard Bluetooth heart rate service, so the watch has to send that.
+// how: 'itself' (built in), 'app' (needs another maker's app), 'some' (depends on the model)
+export const WATCHES = [
+  ['apple', 'Apple Watch', 'app', ['Apple Watch can\'t share its heart rate by itself. It needs an app, such as HeartCast.', 'Install the app on your iPhone and watch, open it on both, and start a workout in it.', 'Keep the app open on your iPhone, then choose Connect here. The iPhone may be the name you see.']],
+  ['samsung', 'Samsung Galaxy Watch', 'app', ['Galaxy Watch needs an app to share its heart rate, such as Heart for Bluetooth.', 'Install it on the watch from the Play Store, open it and start sharing.', 'Keep it open on the watch, then choose Connect here.']],
+  ['garmin', 'Garmin', 'some', ['On the watch, open the Wrist Heart Rate settings and start Broadcast Heart Rate, then choose Connect here.', 'Not listed? Start a Virtual Run on the watch instead: that shares over Bluetooth. Discard the run afterwards.', 'Older Garmins only share over ANT+, which browsers can\'t receive. A Bluetooth chest strap works with any of them.']],
+  ['coros', 'COROS', 'itself', ['Hold the Back button to open the Toolbox, and choose Broadcast HR.', 'Turn off Bluetooth on your phone first: the watch only keeps one connection while sharing.', 'Then choose Connect here.']],
+  ['google', 'Google Pixel Watch', 'itself', ['Pixel Watch 2 or newer: swipe down on the watch and tap Connected Fitness, then Connect.', 'Not there? Look in Settings, Connectivity, Share Heart Rate.', 'Choose Connect here, and accept the request on the watch.']],
+  ['fitbit', 'Fitbit Charge 6', 'itself', ['Swipe down from the clock face and tap Broadcast HR (HR on Equipment on some versions).', 'Choose Connect here, then tap Share and Start on the Fitbit.']],
+  ['polar', 'Polar', 'some', ['On the watch, choose Start training and pick a sport, but don\'t start yet.', 'Press the Light button, choose Share HR with other devices, and turn it on.', 'Then choose Connect here. Menus differ a little between models.']],
+  ['suunto', 'Suunto', 'some', ['Newer Suunto watches can share their heart rate after an update. Look for heart rate broadcasting in the watch\'s settings.', 'If yours doesn\'t have it, a Bluetooth chest strap works.']],
+  ['amazfit', 'Amazfit', 'some', ['Turn on Heart Rate Push in the watch\'s settings, or in the Zepp app. It needs Zepp OS 3 or newer.', 'Some models only share during a workout, so start one. Then choose Connect here.']],
+  ['whoop', 'WHOOP', 'itself', ['In the WHOOP app, open Device Settings and turn on Broadcast Heart Rate.', 'Then choose Connect here.']],
+  ['other', 'Another make', 'some', ['Look in the watch\'s settings for "broadcast heart rate" or "share heart rate", over Bluetooth.', 'If it isn\'t there, a Bluetooth chest strap or armband works.']],
+].map(([id, name, how, steps]) => ({ id, name, how, steps }));

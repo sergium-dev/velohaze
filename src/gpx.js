@@ -1,5 +1,6 @@
 // Turns a GPX file into a route. Distance and hills follow the file. Bends are softened and never double back,
 // because the land is built as a strip along the road and would fold over itself on hairpins and loops.
+import { readZwo, planFromPlaces } from './plans.js';
 import { STEP, TAIL, clamp, mix, smooth, noise } from './world.js';
 const RAD = Math.PI / 180, EARTH = 6371008.8, SEA = 200; // exports add 200 m, so it is taken off here and real heights come out right
 export const LIMITS = { bytes: 60e6, short: 500, long: 1000e3 };
@@ -29,6 +30,19 @@ export function readGpx(text) {
   if (!parts.length) throw new Error(/<(?:[\w.-]+:)?wpt\b/.test(t) ? 'This file only has separate places marked, not a route to follow.' : 'There\'s no route in this file.');
   const named = /<(?:[\w.-]+:)?(?:trk|rte)>\s*(?:<(?!\/?(?:[\w.-]+:)?(?:trkseg|trkpt|rtept|name)\b)[^>]*>[^<]*)*<(?:[\w.-]+:)?name>([\s\S]*?)<\/(?:[\w.-]+:)?name>/.exec(t) || /<(?:[\w.-]+:)?metadata>[\s\S]*?<(?:[\w.-]+:)?name>([\s\S]*?)<\/(?:[\w.-]+:)?name>/.exec(t);
   return { name: named ? plain(named[1]).slice(0, 80) : '', parts };
+}
+
+// Places marked in the file, with their words: [[lat, lon], name, description]. Route points can carry words too.
+export function readPlaces(text) {
+  const t = text.replace(/<!--[\s\S]*?-->/g, ''), out = [];
+  for (const m of t.matchAll(/<(?:[\w.-]+:)?(wpt|rtept)\b([^>]*[^/>])>([\s\S]*?)<\/(?:[\w.-]+:)?\1>/g)) { const n = (k) => parseFloat(new RegExp(`\\b${k}\\s*=\\s*["']([^"']*)`).exec(m[2])?.[1]), word = (k) => plain(new RegExp(`<(?:[\\w.-]+:)?${k}>([\\s\\S]*?)</(?:[\\w.-]+:)?${k}>`).exec(m[3])?.[1] || ''), at = [n('lat'), n('lon')], name = word('name'), more = word('desc') || word('cmt'); if (at.every(Number.isFinite) && (name || more)) out.push([at, name || more, more]); if (out.length >= 2000) break; }
+  return out;
+}
+// How far along the route each place is. Places off to the side are left out. Where a road is ridden twice, the first time after the place before is used.
+export function along(spots, parts) {
+  const line = []; let total = 0, last = null; for (const part of parts) part.forEach((p, i) => { if (last) { const far = metres(last, p); if (!(i === 0 && far > 200)) { if (far < 3) return; total += far; } } line.push([p, total]); last = p; }); // the same distances as layOut
+  const out = []; let from = 0; for (const [at, name, more] of spots) { let best = null; for (const again of [false, true]) { let near = Infinity; for (let i = again ? 0 : from; i < line.length; i++) { const far = metres(at, line[i][0]); if (far < near) { near = far; best = i; } else if (near < 40 && far > 150) break; } if (near < 150) break; best = null; } if (best !== null) { out.push([line[best][1], name, more]); from = best; } }
+  return out;
 }
 
 // Cleans the points and lays them out by distance: { d, ele, turn } where turn is the unwrapped compass heading leaving each point.
@@ -92,9 +106,12 @@ export function trackRoute(kind, track, seed) { // the same shape makeRoute give
 // From file contents to something the menu can list and the browser can keep.
 export function importGpx(bytes, fileName = '') {
   if (bytes.byteLength > LIMITS.bytes) throw new Error('This file is too big. The limit is 60 MB.');
-  const { name, parts } = readGpx(decode(bytes)), track = layOut(parts);
+  const text = decode(bytes), { name, parts } = readGpx(text), track = layOut(parts);
   if (track.length < LIMITS.short) throw new Error('This route is shorter than 500 m.'); if (track.length > LIMITS.long) throw new Error('This route is longer than 1,000 km.');
   let h = 2166136261; for (const p of parts) for (const x of p) for (const v of x) h = Math.imul(h ^ Math.round((v ?? 0) * 1e5), 16777619) >>> 0; // the same route always gets the same id
   const seed = h % 90000 + 100;
-  return { id: `gpx-${h.toString(36)}`, name: name || fileName.replace(/\.gpx$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 80) || 'My route', seed, track, climb: trackRoute('', track, seed).climb };
+  const title = name || fileName.replace(/\.gpx$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 80) || 'My route'; let workout = null;
+  if (/<workout_file[\s>]/i.test(text)) try { workout = { ...readZwo(text.slice(text.search(/<workout_file[\s>]/i))), id: 'route' }; } catch { /* the route is still good without it */ } // a whole workout tucked into the file
+  workout ||= planFromPlaces(along(readPlaces(text), parts), track.length, title);
+  return { id: `gpx-${h.toString(36)}`, name: title, seed, track, climb: trackRoute('', track, seed).climb, ...(workout ? { workout } : {}) };
 }

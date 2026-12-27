@@ -4,9 +4,20 @@ const noWorld = (page) => page.evaluate(() => { window.velohaze.view.draw = () =
 // which visible parts of the ride's display overlap, or leave the window. The banner is shown with its longest text.
 const clashes = (page) => page.evaluate(() => {
   const cue = document.getElementById('cue'), was = cue.hidden; cue.hidden = false; cue.querySelector('b').textContent = 'Turn down to 11'; cue.querySelector('small').textContent = '(−10)'; cue.lastElementChild.textContent = 'in 105 m, gravel ahead';
-  const seen = ['cue', 'top', 'lab', 'knob', 'left', 'routeHud'].map((id) => [id, document.getElementById(id)]).filter(([, e]) => e.checkVisibility({ visibilityProperty: true })).map(([id, e]) => [id, e.getBoundingClientRect()]), bad = [];
+  const seen = [...(document.getElementById('guide').hidden ? ['cue'] : ['guide']), 'top', 'lab', 'knob', 'left', 'routeHud'].map((id) => [id, document.getElementById(id)]).filter(([, e]) => e.checkVisibility({ visibilityProperty: true })).map(([id, e]) => [id, e.getBoundingClientRect()]), bad = [];
   for (const [id, r] of seen) { if (r.left < 0 || r.top < 0 || r.right > innerWidth + .5 || r.bottom > innerHeight + .5) bad.push(`${id} leaves the window`); for (const [other, q] of seen) if (id < other && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) bad.push(`${id} over ${other}`); }
   const top = document.getElementById('top'), end = top.lastElementChild.getBoundingClientRect(); if (end.right > innerWidth || top.offsetHeight !== 44) bad.push('top bar does not fit'); cue.hidden = was; return bad;
+});
+const guided = async (page, test) => { // a workout, held on a step with every part of its panel showing
+  await page.goto(`/?workout=high-gear${test ? '&test' : ''}`); if (!test) await page.locator('#simulate').click(); await noWorld(page); await page.evaluate(() => { const { run } = window.velohaze; run.workout = { ...run.workout, steps: run.workout.steps.map((s) => ({ ...s, tips: [[0, 'Knob up, legs slow. Stay seated and push smoothly all the way round.']] })) }; run.i = 1; run.t = 1; run.began = true; }); await expect(page.locator('#gTip')).toBeVisible(); await expect(page.locator('#gLegs')).toBeVisible();
+};
+test('the workout panel never covers anything, at any window size', async ({ page }) => {
+  await guided(page); const all = {};
+  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); await page.evaluate(() => { window.velohaze.run.t = 1; }); await page.waitForTimeout(150); const bad = await clashes(page); if (bad.length) all[`${width}x${height}`] = bad; } expect(all).toEqual({});
+});
+test('the workout panel fits beside the test controls', async ({ page }) => {
+  await guided(page, true); const all = {};
+  for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); for (const open of [true, false]) { if (await page.locator('#lab').isVisible() !== open) await page.locator('#labToggle').click(); await page.evaluate(() => { window.velohaze.run.t = 1; }); await page.waitForTimeout(150); const bad = await clashes(page); if (bad.length) all[`${width}x${height} ${open ? 'open' : 'closed'}`] = bad; } } expect(all).toEqual({});
 });
 
 test('the display never overlaps itself, at any window size, with test controls open or closed', async ({ page }) => {

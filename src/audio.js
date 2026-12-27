@@ -65,6 +65,7 @@ export function createAudio(ctx = new AudioContext(), random = Math.random) {
     setMode(m) { S.mode = m; S.compose = GENRES[m] ? composer(m, random) : null; S.bar = null; S.barAt = t0() + 0.15; glide(vinyl.g.gain, m === 'lofi' ? 0.012 : 0); glide(music.gain, GENRES[m] ? 0.55 : 0, 0.2); glide(nature.gain, m === 'off' ? 0 : GENRES[m] ? 0.45 : 2, 0.2); },
     update(flow, cadence, speed, gravel, { rain = 0, night = 0 } = {}) { S.rain = rain; S.night = night; glide(drops.g.gain, rain * 0.16, 1); glide(patter.g.gain, rain * 0.22, 1); S.flow = flow; S.cadence = cadence; S.speed = speed; const v = speed / 28;
       glide(tone.frequency, 500 * 2 ** (flow * 4.6)); glide(air.g.gain, 0.12); glide(wind.g.gain, clamp(v * v * 0.9 + v * 0.12, 0, 0.7)); glide(wind.b.frequency, 300 + v * 700); glide(tyre.g.gain, clamp(v * (gravel ? 0.5 : 0.14), 0, 0.3)); glide(tyre.b.frequency, gravel ? 900 : 1700); },
+    pip() { if (S.on && S.mode !== 'off') { const t = t0() + 0.02, e = env(t, 0.004, 0.05, 0.4, master); osc('sine', hz(84), t, t + 0.3, e); } }, // counts down the last seconds of a workout step
     chime(up) { if (S.on && S.mode !== 'off') { const t = t0() + 0.02; for (const [i, m] of (up ? [72, 79] : [79, 72]).entries()) { const e = env(t + i * 0.16, 0.005, 0.12, 0.7, master); osc('sine', hz(m), t + i * 0.16, t + i * 0.16 + 0.9, e); } } },
   };
   api.setMode('off'); return api;

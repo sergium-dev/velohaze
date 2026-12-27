@@ -70,7 +70,7 @@ export function toTcx(ride) {
 
 export function toCsv(ride) {
   const out = ['time_utc,elapsed_s,distance_m,speed_kmh,power_w,cadence_rpm,altitude_m,slope_pct,knob_level,target_level,haze_clear_pct,surface,heart_rate_bpm,lr_balance_pct,rr_ms'], t0 = ride.samples[0][T];
-  for (const s of ride.samples) out.push([iso(s[T]), s[T] - t0, fix(s[DIST], 1), fix(s[SPEED] * 3.6, 1), round(s[POWER]), fix(s[CAD], 1), fix(s[HEIGHT] + SEA, 1), fix(s[SLOPE], 1), s[LEVEL] ?? '', s[TARGET], round(s[CLEAR] * 100), s[GRAVEL] ? 'gravel' : 'road', s[HR] ?? '', s[BAL] == null ? '' : fix(s[BAL], 1), s[RR]?.join(';') ?? ''].join());
+  for (const s of ride.samples) out.push([iso(s[T]), s[T] - t0, fix(s[DIST], 1), fix(s[SPEED] * 3.6, 1), round(s[POWER]), fix(s[CAD], 1), fix(s[HEIGHT] + SEA, 1), fix(s[SLOPE], 1), s[LEVEL] ?? '', s[TARGET] ?? '', round(s[CLEAR] * 100), s[GRAVEL] ? 'gravel' : 'road', s[HR] ?? '', s[BAL] == null ? '' : fix(s[BAL], 1), s[RR]?.join(';') ?? ''].join());
   out.push(''); return out.join('\n');
 }
 export const FORMATS = { fit: { name: 'FIT', make: toFit, type: 'application/octet-stream' }, gpx: { name: 'GPX', make: toGpx, type: 'application/gpx+xml' }, tcx: { name: 'TCX', make: toTcx, type: 'application/vnd.garmin.tcx+xml' }, csv: { name: 'CSV', make: toCsv, type: 'text/csv' } };

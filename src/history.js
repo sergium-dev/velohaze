@@ -15,13 +15,13 @@ const TREND = {
   speed: ['Average speed', (r) => (r.totals.time ? r.totals.distance / r.totals.time * 3.6 : null), (v) => `${num(v, 1)} km/h`, 'Hilly rides are slower, so compare the same route.'],
   hr: ['Average heart rate', (r) => r.totals.avgHr || null, (v) => `${num(v)} bpm`, 'A lower heart rate for the same power is a good sign.'],
   ef: ['Watts per heartbeat', (r) => (r.totals.avgHr > 0 && r.totals.np ? r.totals.np / r.totals.avgHr : null), (v) => num(v, 2), 'When this climbs over a few weeks, your endurance is improving.'],
-  match: ['Knob matched', (r) => (r.totals.distance > 1 ? r.totals.matched / r.totals.distance * 100 : null), (v) => `${num(v)}%`, 'How much of the way your knob matched the land.'] };
+  match: ['Knob matched', (r) => (r.totals.distance > 1 ? r.totals.matched / r.totals.distance * 100 : null), (v) => `${num(v)}%`, 'How much of the way your knob matched the land, or your workout.'] };
 const POWERS = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO₂ max', 'Anaerobic', 'Sprint'], HEARTS = ['Very easy', 'Easy', 'Steady', 'Hard', 'Very hard'], EFFORT = ['5 seconds', '1 minute', '5 minutes', '20 minutes', '1 hour'];
 const some = (n, most) => { const step = Math.ceil(n / most); return Array.from({ length: Math.ceil(n / step) }, (_, i) => i * step); }; // evenly spread places for labels
 const wide = (box) => (box.clientWidth > 460 ? 6 : 4);
 
-// body() gives { maxHr, ftp }; setFtp(watts) stores one; stats(dl, totals) fills in a ride's numbers; files(getRide, say) makes the download buttons; name(ride) is its line in the list
-export function createHistory({ body, setFtp, stats, files, name }) {
+// body() gives { maxHr, ftp }; setFtp(watts) stores one; stats(dl, totals) fills in a ride's numbers; steps(workout) lists a workout's steps or gives null; files(getRide, say) makes the download buttons; name(ride) is its line in the list
+export function createHistory({ body, setFtp, stats, steps, files, name }) {
   let rides = [], range = 'quarter', shown = PAGE, turn = 0, counting = null; // counting: whether the simulated bike counts; null until chosen
   for (const [k, text] of Object.entries(RANGES)) { const l = el('label', '', ''), i = el('input'); i.type = 'radio'; i.name = 'range'; i.value = k; i.checked = k === range; l.append(i, el('span', '', text)); $('range').append(l); }
   for (const [k, [text]] of Object.entries(VOLUME)) $('volume').append(new Option(text, k)); for (const [k, [text]] of Object.entries(TREND)) $('trend').append(new Option(text, k));
@@ -68,10 +68,10 @@ export function createHistory({ body, setFtp, stats, files, name }) {
       lines(hold, { lines: [{ values: v, cls: 'fit' }], xs, zero, axis: (y) => `${num(y)} ${unit}`, title: `${text} during the ride`, heads: ['Time', text], labels: [0, 0.5, 1].map((x) => [x, hours(x * s.length)]), say: (i) => [`${Math.floor(when(i) / 60)}:${String(when(i) % 60).padStart(2, '0')}`, [text, v[i] === null ? 'none' : `${num(v[i])} ${unit}`]] }); }
   }
   function item(r) {
-    const d = el('details'), sum = el('summary'), dl = el('dl'), row = el('div', 'go'), del = el('button', '', 'Delete'), graph = el('div', 'curves'), load = stressOf(r, body().ftp); d.dataset.ride = r.id; sum.append(el('b', '', at(r).toLocaleString([], { ...full, hour: '2-digit', minute: '2-digit' })), el('span', '', name(r))); stats(dl, r.totals.tss == null && load !== null ? { ...r.totals, tss: load, if: r.totals.np / body().ftp } : r.totals);
+    const d = el('details'), sum = el('summary'), dl = el('dl'), row = el('div', 'go'), del = el('button', '', 'Delete'), graph = el('div', 'curves'), load = stressOf(r, body().ftp); d.dataset.ride = r.id; sum.append(el('b', '', at(r).toLocaleString([], { ...full, hour: '2-digit', minute: '2-digit' })), el('span', '', name(r))); stats(dl, r.totals.tss == null && load !== null ? { ...r.totals, workout: r.workout, tss: load, if: r.totals.np / body().ftp } : { ...r.totals, workout: r.workout });
     del.type = 'button'; del.onblur = () => { del.textContent = 'Delete'; };
     del.onclick = async () => { if (del.textContent === 'Delete') { del.textContent = 'Delete for good?'; return; } try { await deleteRide(r.id); rides = rides.filter((x) => x !== r); draw(); say('Ride deleted.'); $('ridesTitle').focus(); } catch (e) { say(`Couldn't delete the ride: ${e.message}`); } };
-    d.ontoggle = () => { if (d.open && !graph.dataset.done) { graph.dataset.done = 1; curves(r, graph); } }; row.append(...files(async () => ({ ...r, samples: await loadSamples(r.id) }), $('rideMsg')), del); const inside = el('div', 'inside'); inside.append(dl, graph); d.append(sum, inside, row); return d;
+    d.ontoggle = () => { if (d.open && !graph.dataset.done) { graph.dataset.done = 1; curves(r, graph); } }; row.append(...files(async () => ({ ...r, samples: await loadSamples(r.id) }), $('rideMsg')), del); const inside = el('div', 'inside'); inside.append(dl, graph); d.append(sum, inside); const by = steps(r.workout); if (by) d.append(by); d.append(row); return d;
   }
   function list() { const have = new Map([...$('rideList').children].map((d) => [d.dataset.ride, d])); $('rideList').replaceChildren(...view.rides.slice(0, shown).map((r) => have.get(r.id) || item(r))); $('moreRides').hidden = view.rides.length <= shown; $('moreRides').textContent = `Show ${Math.min(PAGE, view.rides.length - shown)} more`; }
   function goTo(id) { const i = view.rides.findIndex((r) => r.id === id); if (i < 0) return; if (i >= shown) { shown = i + 1; list(); } const d = $('rideList').children[i]; d.open = true; d.scrollIntoView({ block: 'start' }); d.firstChild.focus({ preventScroll: true }); }

@@ -4,10 +4,11 @@ const done = (tx) => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.on
 const got = (rq) => new Promise((ok, no) => { rq.onsuccess = () => ok(rq.result); rq.onerror = () => no(rq.error); });
 function open() {
   return (opening ||= new Promise((ok, no) => {
-    const rq = indexedDB.open('velohaze', 2);
+    const rq = indexedDB.open('velohaze', 3);
     rq.onupgradeneeded = (e) => { // each step adds to what is already there, so older rides are kept
       if (e.oldVersion < 1) { rq.result.createObjectStore('rides', { keyPath: 'id' }); rq.result.createObjectStore('pieces', { keyPath: ['ride', 'n'] }); }
       if (e.oldVersion < 2) rq.result.createObjectStore('routes', { keyPath: 'id' });
+      if (e.oldVersion < 3) rq.result.createObjectStore('workouts', { keyPath: 'id' });
     };
     rq.onblocked = () => { opening = null; no(new Error('Close other Velohaze tabs, then reload this page.')); };
     rq.onsuccess = () => { const db = rq.result; db.onversionchange = () => { db.close(); opening = null; }; db.onclose = () => { opening = null; }; ok(db); }; rq.onerror = () => { opening = null; no(rq.error); };
@@ -25,3 +26,6 @@ export async function deleteRide(id) { const tx = (await open()).transaction(['r
 export async function saveRoute(route) { const tx = (await open()).transaction('routes', 'readwrite'), end = done(tx); tx.objectStore('routes').put(route); return end; }
 export async function listRoutes() { return (await got((await open()).transaction('routes').objectStore('routes').getAll())).sort((a, b) => a.added - b.added); }
 export async function deleteRoute(id) { const tx = (await open()).transaction('routes', 'readwrite'), end = done(tx); tx.objectStore('routes').delete(id); return end; }
+export async function saveWorkout(w) { const tx = (await open()).transaction('workouts', 'readwrite'), end = done(tx); tx.objectStore('workouts').put(w); return end; }
+export async function listWorkouts() { return (await got((await open()).transaction('workouts').objectStore('workouts').getAll())).sort((a, b) => a.added - b.added); }
+export async function deleteWorkout(id) { const tx = (await open()).transaction('workouts', 'readwrite'), end = done(tx); tx.objectStore('workouts').delete(id); return end; }

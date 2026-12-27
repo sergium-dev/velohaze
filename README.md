@@ -56,6 +56,9 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage.
 
 - `src/world.js`: route, speed physics and knob rules
 - `src/gpx.js`: turns a GPX file into a route
+- `src/workout.js`: guided workouts: the ready-made ones, targets, timing and knob advice
+- `src/plans.js`: reads workout files, and instructions written into a GPX file
+- `src/coach.js`: shows the workout in the menu, while riding and in the results
 - `src/lab.js`: the test ride's controls
 - `src/sky.js`: sunrise and sunset, the colours of the light, and the weather
 - `src/render.js`: the world, drawn in WebGL2 at about 270 lines and scaled up. Tree shadows are drawn once per 100 m of road, not every frame.
@@ -68,6 +71,18 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage.
 - `src/record.js`, `src/store.js`: one reading a second, saved every 5 seconds in the browser's own database
 - `src/place.js`: how far you have got on each route
 - `src/files.js`: FIT, GPX, TCX and CSV files
+
+## Guided workouts
+
+Pick one under **Workout** in the menu. It plays on any route, and while it runs, the workout decides what your knob should do instead of the land. The haze lifts while you are on target.
+
+On screen: the step and its countdown, your power and pedalling speed against the target, and what to do about it, such as "Turn up to 7 (+3), pedal slower". Short beeps count down the last three seconds. The strip at the bottom shows the whole workout. E and H make it easier or harder by 5%, and N skips a step.
+
+- **Ready-made:** high gear strength, fast legs, sweet spot, hard 3-minute efforts, 30 seconds on and off, easy endurance, and a 20-minute FTP test.
+- **Your own files:** `.zwo`, `.erg` and `.mrc`, which most training apps can export. FIT workout files can't be read yet.
+- **Inside a GPX file:** GPX has no standard for workouts, so two ways are supported: a whole `.zwo` workout inside the file's `<extensions>`, or marked places (waypoints) within 150 m of the route whose text says what to do. For example "High gear, 5 min at 60 rpm", "250 W for 800 m" or "Zone 4, 8 min". Each lasts as long as it says, or until the next one. In between, the land decides as usual.
+
+Targets are a share of your FTP. Until you set it under **Your zones**, 150 W is assumed. The clock waits when you stop pedalling, and if the road is shorter than the workout, it starts again. Velohaze learns how heavy your bike's levels are from your own power and pedalling, so the advice gets better after the first minute. A knob moves in steps, so the closest level always counts as on target. Results are kept with the ride, step by step.
 
 ## Your own routes
 

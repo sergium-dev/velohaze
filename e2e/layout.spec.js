@@ -9,7 +9,7 @@ const clashes = (page) => page.evaluate(() => {
   const top = document.getElementById('top'), end = top.lastElementChild.getBoundingClientRect(); if (end.right > innerWidth || top.offsetHeight !== 44) bad.push('top bar does not fit'); cue.hidden = was; return bad;
 });
 const guided = async (page, test) => { // a workout, held on a step with every part of its panel showing
-  await page.goto(`/?workout=high-gear${test ? '&test' : '#ready'}`); if (!test) await page.locator('#simulate').click(); await noWorld(page); await page.evaluate(() => { const { run } = window.velohaze; run.workout = { ...run.workout, steps: run.workout.steps.map((s) => ({ ...s, tips: [[0, 'Knob up, legs slow. Stay seated and push smoothly all the way round.']] })) }; run.i = 1; run.t = 1; run.began = true; }); await expect(page.locator('#gTip')).toBeVisible(); await expect(page.locator('#gLegs')).toBeVisible();
+  await page.goto(`/?workout=high-gear${test ? '&test' : '#ready'}`); if (!test) await page.locator('#simulate').click(); await noWorld(page); await page.evaluate(() => { const { run } = window.velohaze; run.workout = { ...run.workout, steps: run.workout.steps.map((s) => ({ ...s, tips: [[0, 'Knob up, legs slow. Stay seated and push smoothly all the way round.']] })) }; run.i = 1; run.t = 1; run.began = true; }); await expect(page.locator('#gTip')).toHaveText(/^Knob up/); await expect(page.locator('#gLegs')).toBeVisible();
 };
 test('the workout panel never covers anything, at any window size', async ({ page }) => {
   await guided(page); const all = {};

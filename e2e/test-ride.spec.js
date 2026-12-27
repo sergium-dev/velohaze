@@ -62,7 +62,7 @@ test('an ordinary ride follows the clock on this device', async ({ page }) => {
   await page.clock.setSystemTime(new Date(2026, 5, 15, 13, 0)); await page.clock.runFor(200); const day = await at(); expect(day.hour).toBeCloseTo(13, 1); expect(day.dark).toBe(0);
 });
 test('first person can be switched on and off, and is remembered', async ({ page }) => {
-  await page.goto('/?test'); const b = page.getByRole('button', { name: 'First person' }), on = () => page.evaluate(() => window.velohaze.st.first); expect(await on()).toBe(false);
-  await b.click(); await expect(b).toHaveAttribute('aria-pressed', 'true'); await expect.poll(on).toBe(true); expect((await pixels(page)).error).toBe(0);
-  await page.goto('/?test'); await expect.poll(on).toBe(true); await page.keyboard.press('v'); await expect.poll(on).toBe(false); await expect(b).toHaveAttribute('aria-pressed', 'false');
+  await page.goto('/?test'); const b = page.getByLabel('View', { exact: true }), on = () => page.evaluate(() => window.velohaze.st.first); expect(await on()).toBe(false);
+  await page.locator('#pause').click(); await b.selectOption('First person'); await page.locator('#resume').click(); await expect.poll(on).toBe(true); expect((await pixels(page)).error).toBe(0);
+  await page.goto('/?test'); await expect.poll(on).toBe(true); await page.keyboard.press('v'); await expect.poll(on).toBe(false); await expect(b).toHaveValue('');
 });

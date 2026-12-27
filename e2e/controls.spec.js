@@ -9,14 +9,14 @@ test('dragging a slider takes over from the game, and Auto or Reset all hands it
   expect(await dark('Noon')).toBe(0); expect(await dark('Night')).toBe(1); for (const name of ['Dawn', 'Dusk']) expect(await dark(name)).toBeLessThan(0.5);
   await page.getByLabel('Weather').selectOption('rain'); await page.getByRole('button', { name: 'Reset all' }).click(); expect(await lab()).toMatchObject({ watts: null, haze: null, hour: null, weather: null }); await expect(page.getByRole('button', { name: 'Reset all' })).toBeDisabled();
 });
-test('shortcuts work with Caps Lock on, and are listed', async ({ page }) => {
+test('shortcuts work with Caps Lock on, and are listed', async ({ page, hasTouch }) => {
   await page.goto('/?test'); const first = () => inPage(page, () => window.velohaze.st.first); await page.keyboard.press('V'); await expect.poll(first).toBe(true); await expect(page.locator('#toast')).toHaveText('First-person view (V)'); await expect(page.locator('#view')).toHaveAttribute('aria-label', /rider's eyes/); await page.keyboard.press('V'); await expect.poll(first).toBe(false); await expect(page.locator('#toast')).toBeHidden();
-  await page.keyboard.press('T'); await expect(page.locator('#lab')).toBeHidden(); await page.keyboard.press('?'); await expect(page.locator('#keys')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.locator('#keys')).toBeHidden(); await expect(page.locator('#hud')).toBeVisible();
+  await page.keyboard.press('T'); await expect(page.locator('#lab')).toBeHidden(); await page.keyboard.press('?'); await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible(); if (!hasTouch) await expect(page.getByText('Turn the knob')).toBeVisible(); await page.keyboard.press('Escape'); await expect(page.locator('#hud')).toBeVisible();
   for (const key of ['P', 'Space']) { await page.keyboard.press(key); await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible(); await page.keyboard.press(key); await expect(page.locator('#hud')).toBeVisible(); }
 });
 test('muting goes back to the sound you had', async ({ page }) => {
-  await page.goto('/#settings'); await page.locator('#sound').selectOption('ambient'); await page.goto('/#ready'); await page.locator('#simulate').click(); const mode = () => inPage(page, () => window.velohaze.audio.state.mode), b = page.getByRole('button', { name: 'Mute' });
-  await b.click(); expect(await mode()).toBe('off'); await expect(b).toHaveAttribute('aria-pressed', 'true'); await b.click(); expect(await mode()).toBe('ambient'); await page.keyboard.press('m'); expect(await mode()).toBe('off'); await expect(page.locator('#sound2')).toHaveValue('off');
+  await page.goto('/#settings'); await page.locator('#sound').selectOption('ambient'); await page.goto('/#ready'); await page.locator('#simulate').click(); const mode = () => inPage(page, () => window.velohaze.audio.state.mode);
+  await page.keyboard.press('m'); expect(await mode()).toBe('off'); await page.keyboard.press('m'); expect(await mode()).toBe('ambient'); await page.locator('#pause').click(); await page.getByLabel('Sound').last().selectOption('off'); await page.locator('#resume').click(); expect(await mode()).toBe('off'); await page.keyboard.press('m'); expect(await mode()).toBe('ambient');
 });
 test('a file held over the menu shows where to drop it', async ({ page }) => {
   await page.goto('/#ready'); const over = () => inPage(page, () => { const d = new DataTransfer(); d.items.add(new File(['x'], 'a.gpx')); dispatchEvent(new DragEvent('dragover', { dataTransfer: d, cancelable: true })); });
@@ -28,9 +28,9 @@ test('the banner says how far to turn, and screen readers hear each change once'
   await expect(page.locator('#cue small')).toHaveText(`(${want > level ? '+' : '−'}${Math.abs(want - level)})`); expect(await page.locator('#cue').getAttribute('role')).toBe(null);
   const said = await inPage(page, async () => { const e = document.getElementById('say'), all = [e.textContent]; const w = new MutationObserver(() => all.push(e.textContent)); w.observe(e, { childList: true, characterData: true, subtree: true }); await new Promise((r) => setTimeout(r, 2000)); return all; }); expect(said[0]).toMatch(/^Turn (up|down) to \d+$/); expect(said.length).toBeLessThanOrEqual(3);
 });
-test('the knob box tells how the haze is doing', async ({ page }) => {
-  await page.goto('/?test&at=1000'); const mood = page.locator('#mood span'), set = (v) => inPage(page, (v) => { const { bike, st, look } = window.velohaze; bike.level = v ? look().want : look().want + 3; st.f.since = 0; }, v);
-  await set(true); await expect(mood).toHaveText('Haze lifting'); await set(false); await expect(mood).toHaveText(/^\d s to match$/); await inPage(page, () => { window.velohaze.st.f.since = 20; }); await expect(mood).toHaveText('Haze closing in');
+test('the banner says what is at stake once the haze closes in', async ({ page }) => {
+  await page.goto('/?test&at=1000'); const why = page.locator('#cue span'), set = (v) => inPage(page, (v) => { const { bike, st, look } = window.velohaze; bike.level = v ? look().want : look().want + 3; st.f.since = 0; }, v);
+  await set(true); await expect(page.locator('#knobText')).toHaveText(/just right$/); await expect(page.locator('#land')).toHaveText(/^(\d+% (up|down)hill|Flat road)$/); await set(false); await expect(page.locator('#knobText')).toHaveText(/^Level \d+ → \d+$/); await inPage(page, () => { window.velohaze.st.f.since = 4; }); await expect(why).toHaveText('to match the land'); await inPage(page, () => { window.velohaze.st.f.since = 20; }); await expect(why).toHaveText('to lift the haze');
 });
 test('a test ride can be dragged along the hills, an ordinary one can not', async ({ page }) => {
   const drag = async () => { const b = await page.locator('#profile').boundingBox(); await page.mouse.move(b.x + b.width * .3, b.y + 20); await page.mouse.down(); await page.mouse.move(b.x + b.width * .5, b.y + 20, { steps: 3 }); await page.mouse.up(); return (await state(page)).s; };
@@ -42,8 +42,8 @@ test('a climb level below the flat one is pointed out', async ({ page }) => {
 
 test('a test ride has a made-up heart rate that can be set, and its files can be downloaded', async ({ page }) => {
   await page.goto('/#settings'); await page.getByLabel('Highest heart rate').fill('200'); await page.reload(); await expect(page.locator('#maxHr')).toHaveValue('200'); await page.goto('/?test');
-  await expect(page.locator('#bpm')).toHaveText(/^\d+$/); await expect(page.locator('#bal')).toHaveText(/^L\d\d R\d\d$/); await page.getByRole('slider', { name: 'Heart rate' }).fill('185'); await expect(page.locator('#bpm')).toHaveText('185'); await expect(page.locator('#zone')).toHaveText('Z5');
-  await page.getByRole('button', { name: '16×' }).click(); await expect.poll(async () => (await state(page)).readings, { timeout: 20_000 }).toBeGreaterThan(40); await page.locator('#pause').click(); await expect(page.locator('#stats2')).toContainText('Normalized power'); await page.getByRole('button', { name: 'End test ride' }).click();
+  await expect(page.locator('#bpm')).toHaveText(/^\d+$/); await page.getByRole('slider', { name: 'Heart rate' }).fill('185'); await expect(page.locator('#bpm')).toHaveText('185'); await expect(page.locator('#zone')).toHaveText('Z5');
+  await page.getByRole('button', { name: '16×' }).click(); await expect.poll(async () => (await state(page)).readings, { timeout: 20_000 }).toBeGreaterThan(40); await page.locator('#pause').click(); await expect(page.locator('#stats2')).toContainText('Normalized power'); await expect(page.locator('#stats2')).toContainText('Left / right legs'); await page.getByRole('button', { name: 'End test ride' }).click();
   const wait = page.waitForEvent('download'); await page.getByText('Download this ride').click(); await page.locator('#done').getByRole('button', { name: 'Download CSV' }).click(); expect(await (await import('node:fs/promises')).readFile(await (await wait).path(), 'utf8')).toMatch(/,185,\d+(\.\d)?,\n/); await page.getByRole('button', { name: 'Back to menu' }).click(); await page.getByRole('button', { name: 'History' }).click(); await expect(page.locator('#histEmpty')).toBeVisible();
 });
-test('an ordinary ride without a monitor shows no heart rate', async ({ page }) => { await page.goto('/#ready'); await page.locator('#simulate').click(); await page.waitForTimeout(500); await expect(page.locator('#heartRow')).toBeHidden(); await expect(page.locator('#bal')).toBeHidden(); });
+test('an ordinary ride without a monitor shows no heart rate', async ({ page }) => { await page.goto('/#ready'); await page.locator('#simulate').click(); await page.waitForTimeout(500); await expect(page.locator('#heartRow')).toBeHidden(); });

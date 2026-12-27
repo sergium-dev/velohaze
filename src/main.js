@@ -10,7 +10,7 @@ import { createHistory } from './history.js';
 import { FORMATS, fileName, slug } from './files.js';
 import { importGpx, trackRoute, decode } from './gpx.js';
 import { readPlan } from './plans.js';
-import { BUILT_IN, NO_FTP, guiding, lengthOf, newRun, now as nowOn, outcome, placed, ride, seek, skip, spent, worked } from './workout.js';
+import { BUILT_IN, NO_FTP, guiding, lengthOf, newRun, now as nowOn, outcome, placed, ride, seek, skip, spent, stepName, worked } from './workout.js';
 import { blocks, freshGuide, hills, minutes, preview, showGuide, stepList, stepResults } from './coach.js';
 import { feel, guessTime, makeTrip, mostUp, nameOf, tidy, MOST } from './trip.js';
 import { newLab, riderTurns, createLab } from './lab.js';
@@ -208,11 +208,10 @@ if (!$('watch').value) $('watch').value = WATCHES[0].id; /* a make that is no lo
 const steps = () => $('watchSteps').replaceChildren(...WATCHES.find((w) => w.id === $('watch').value).steps.map((s) => Object.assign(document.createElement('li'), { textContent: s })));
 $('watch').onchange = () => { steps(); save(); }; steps();
 function hudHeart() {
-  const h = heart(), m = monitor, shown = !!(h || m || bike.heartAt > 0), low = [m, bike].find((x) => x?.connected && x.battery !== null && x.battery < 20), z = heartZone(h?.bpm, body().maxHr), bal = balanceOf(bike);
+  const h = heart(), m = monitor, shown = !!(h || m || bike.heartAt > 0), low = [m, bike].find((x) => x?.connected && x.battery !== null && x.battery < 20), z = heartZone(h?.bpm, body().maxHr);
   $('heartRow').hidden = !shown; $('hud').classList.toggle('heart', shown); put('bpm', h ? String(h.bpm) : '–');
   $('zone').hidden = !z; put('zone', `Z${z}`); $('zone').className = `tag${z >= 4 ? ' hard' : ''}`;
   const note = m && !m.connected ? (m.lost ? 'lost' : 'reconnecting') : low && low === m ? `${m.battery}% left` : ''; $('heartNote').hidden = !note; put('heartNote', note); $('heartNote').title = low === m && note ? 'Heart rate monitor battery' : '';
-  $('bal').hidden = bal === null; if (bal !== null) put('bal', `L${Math.round(bal)} R${100 - Math.round(bal)}`);
   if (low && warned !== low) { warned = low; toast(`${low.name}: battery at ${low.battery}%`); }
 }
 
@@ -221,18 +220,18 @@ const clock = (t) => { const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 
 function hud() {
   const g = roadAt(route, st.s).grade, now = cues[st.cueI], nx = cues[st.cueI + 1], lv = bike.level, own = guiding(run), want = own ? (run.fits ? lv : run.want) : now.level, live = !!run && (!run.done || performance.now() - run.overAt < 12000);
   put('speed', String(Math.round(st.v * 3.6))); put('power', String(Math.round(st.power))); put('cad', String(Math.round(bike.cadence)));
-  put('grade', (Math.abs(g) < 0.05 ? 0 : g).toFixed(1)); put('dist', (st.s / 1000).toFixed(st.s < 1e5 ? 2 : 1)); put('total', ROUTES[route.kind].endless ? 'km' : `of ${far(route.length)} km`); put('clock', clock(st.ride));
+  put('dist', (st.s / 1000).toFixed(1)); { const n = Math.round(g); put('land', st.v <= 0.8 ? 'Pedal to lift the haze' : n ? `${Math.abs(n)}% ${n > 0 ? 'uphill' : 'downhill'}` : 'Flat road'); } put('total', ROUTES[route.kind].endless ? 'km' : `of ${far(route.length)} km`); put('clock', clock(st.ride));
   const n = bike.max, el = $('cells'), gauge = n > 16; // one bar per level, or a single gauge when there are too many levels to count
   if (el.dataset.n !== String(n)) { el.dataset.n = n; el.replaceChildren(...Array.from({ length: gauge ? 2 : n }, (_, i) => { const c = document.createElement('i'); if (!gauge) c.style.height = 30 + 70 * i / (n - 1) + '%'; return c; })); }
   if (gauge) { const [fill, mark] = el.children; fill.className = 'on'; fill.style.width = `${(lv ?? 0) / n * 100}%`; mark.className = 'want'; mark.style.left = `${(want ?? -9) / n * 100}%`; }
   else [...el.children].forEach((c, i) => { c.className = (lv !== null && i < lv ? 'on' : '') + (i + 1 === want ? ' want' : ''); });
   el.className = (gauge ? 'gauge' : '') + (lv === want ? ' ok' : '');
   hudHeart();
-  put('knobText', bike.lost ? 'Bike lost. Pause to reconnect' : !bike.connected ? 'Reconnecting…' : lv === null ? 'Tell me your level with − and +' : want === null ? `Level ${lv}` : lv === want ? `Level ${lv}: just right` : `Level ${lv}, ${own ? 'workout' : 'land'} wants ${want}`);
+  put('knobText', bike.lost ? 'Bike lost. Pause to reconnect' : !bike.connected ? 'Reconnecting…' : lv === null ? 'Tell me your level with − and +' : want === null ? `Level ${lv}` : lv === want ? `Level ${lv}: just right` : `Level ${lv} → ${want}`);
   // what to say at the top: the next change if it is close, otherwise a reminder if the knob is wrong
   const away = nx ? nx.s - st.s : 1e9, soon = nx && nx.s <= route.length && away / Math.max(st.v, 2.5) < 15, c = $('cue'); let to = null, sub = '';
   if (own) { /* the workout says what to do */ } else if (soon && nx.level !== lv) { to = nx.level; sub = `in ${Math.max(5, Math.round(away / 5) * 5)} m` + (nx.surface === 'gravel' ? ', gravel ahead' : ''); }
-  else if (!soon && lv !== null && lv !== want && st.f.since > 3) { to = want; sub = 'to match the land'; }
+  else if (!soon && lv !== null && lv !== want && st.f.since > 3) { to = want; sub = st.f.since > GRACE ? 'to lift the haze' : 'to match the land'; }
   c.hidden = to === null || !running || live; let say = ''; $('guide').hidden = !live; $('hud').classList.toggle('guided', live);
   if (live) { const heard = showGuide(run, { level: lv, cadence: bike.cadence, land: to === null ? '' : `Turn ${to > (lv ?? want) ? 'up' : 'down'} to ${to} ${sub}`, t: performance.now() }); say = heard; }
   if (!c.hidden) {
@@ -241,8 +240,6 @@ function hud() {
     if (soon && cued !== st.cueI) { cued = st.cueI; if (audio) audio.chime(up); }
   }
   put('say', say); // screen readers hear each change once, not every 5 m
-  const fits = own ? run.fits : lv === want, left = Math.ceil(GRACE - st.f.since), mood = $('mood'), rolling = st.v > 0.8; mood.className = fits || left > 0 ? '' : 'closing'; mood.querySelector('b').style.width = `${Math.round(st.flow * 100)}%`;
-  const feel = !rolling ? (bike.cadence > 15 ? 'Too slow to clear' : 'Pedal to lift haze') : fits ? (st.flow > 0.97 ? 'Haze lifted' : 'Haze lifting') : left > 0 ? `${left} s to match` : 'Haze closing in'; if (mood.lastElementChild.textContent !== feel) mood.lastElementChild.textContent = feel;
   $('reconnect').hidden = !bike.lost || !!st.over || $('resume').hidden;
   if (stripOf !== strip() || stripA !== span()[0]) drawProfile(); const p = $('profile'), k = p.getContext('2d'), x = Math.round((stripOf ? spent(run) / lengthOf(run.workout) : (st.s - stripA) / (stripB - stripA)) * p.width); k.clearRect(0, 0, p.width, p.height); k.drawImage(shape, 0, 0);
   if (x > 0) k.drawImage(shape, 0, p.height, x, p.height, 0, 0, x, p.height); // the part already ridden
@@ -281,10 +278,8 @@ function showLab(on) { $('lab').hidden = !on; $('hud').classList.toggle('panelle
 $('labToggle').onclick = () => showLab($('lab').hidden);
 
 let hush = 0; const toast = (s) => { $('toast').textContent = s; clearTimeout(hush); hush = setTimeout(() => { $('toast').textContent = ''; }, 1800); };
-function lookFrom(eyes, tell = true) { first = eyes; $('eyes').setAttribute('aria-pressed', String(first)); $('view').setAttribute('aria-label', `A misty road through hills, ${first ? 'seen through the rider\'s eyes' : 'seen from behind the rider'}`); if (tell) { toast(first ? 'First-person view (V)' : 'Behind the rider (V)'); save(); } }
-$('eyes').onclick = () => lookFrom(!first); lookFrom(first, false);
-function showKeys(on) { $('keys').hidden = !on; $('help').setAttribute('aria-expanded', String(on)); }
-$('help').onclick = () => showKeys($('keys').hidden);
+function lookFrom(eyes, tell = true) { first = eyes; $('eyes').value = first ? '1' : ''; $('view').setAttribute('aria-label', `A misty road through hills, ${first ? 'seen through the rider\'s eyes' : 'seen from behind the rider'}`); if (tell) { toast(first ? 'First-person view (V)' : 'Behind the rider (V)'); save(); } }
+$('eyes').onchange = (e) => { lookFrom(!!e.target.value, false); save(); e.target.blur(); }; lookFrom(first, false);
 function tick(now) { const dt = (now - last) / 1000; last = now; skies(riding && !running ? 0 : clamp(dt || 0, 0, 5)); if (dt > 0 && dt < 5) advance(dt); else if (dt >= 5 && rec) rec.stop(); } // a longer gap means the computer slept
 const calm = matchMedia('(prefers-reduced-motion: reduce)'); let pan = null;
 function aside(dt) { // 0 = centred. A panel covers the left on wide windows, so the rider moves to the middle of what is left
@@ -303,10 +298,10 @@ async function awake(on) { try { if (on) lock = await navigator.wakeLock?.reques
 document.addEventListener('visibilitychange', () => { if (document.hidden) rec?.save(); else if (running) awake(true); });
 addEventListener('pagehide', () => { if (rec?.worthKeeping && !st.over) keepPlace(); rec?.save(); }); // the place is stored at once, even if a save is still being written
 let loud = SOUNDS[saved.sound] && saved.sound !== 'off' ? saved.sound : 'lofi'; // what unmuting goes back to
-function sound(mode) { if (mode !== 'off') loud = mode; $('sound').value = $('sound2').value = mode; $('mute').setAttribute('aria-pressed', String(mode === 'off')); if (audio) audio.setMode(mode); save(); }
+function sound(mode) { if (mode !== 'off') loud = mode; $('sound').value = $('sound2').value = mode; if (audio) audio.setMode(mode); save(); }
 const mute = () => { const off = $('sound2').value !== 'off'; sound(off ? 'off' : loud); toast(off ? 'Muted (M)' : `${SOUNDS[loud]} (M)`); };
 function begin(b, test = false) {
-  bike = b; testing = test; $('labToggle').hidden = !test; $('hud').classList.toggle('test', test); showKeys(false); for (const x of document.querySelectorAll('[data-test]')) x.hidden = !test; showLab(test && innerWidth > 820); reset(kind); { const w = planOf(planId); if (!testing) lastRide = { route: kind, workout: w ? planId : '' }; $('knobTip').hidden = true; run = w ? newRun(w, body().ftp) : null; if (testing && w && innerWidth <= 1240) showLab(false); freshGuide(); pipped = 0; $('guide').hidden = true; $('hud').classList.remove('guided'); for (const x of document.querySelectorAll('[data-guide]')) x.hidden = !w; for (const id of ['easier', 'harder', 'skip']) $(id).disabled = false; if (w) $('skip').hidden = placed(w); drawProfile(); } save(); if (!audio) audio = createAudio(); audio.start(); sound($('sound').value);
+  bike = b; testing = test; $('labToggle').hidden = !test; $('hud').classList.toggle('test', test); for (const x of document.querySelectorAll('[data-test]')) x.hidden = !test; showLab(test && innerWidth > 820); reset(kind); { const w = planOf(planId); if (!testing) lastRide = { route: kind, workout: w ? planId : '' }; $('knobTip').hidden = true; run = w ? newRun(w, body().ftp) : null; if (testing && w && innerWidth <= 1240) showLab(false); freshGuide(); pipped = 0; $('guide').hidden = true; $('hud').classList.remove('guided'); for (const x of document.querySelectorAll('[data-guide]')) x.hidden = !w; drawProfile(); } save(); if (!audio) audio = createAudio(); audio.start(); sound($('sound').value);
   $('menu').hidden = true; showHud(true); $('sim').hidden = b.sendsLevel && !b.simulated; for (const x of document.querySelectorAll('.pace')) x.hidden = !b.simulated;
   record(); riding = running = true; awake(true); hud();
   warned = null; if (!b.simulated) setTimeout(() => { if (bike === b) $('sim').hidden = b.sendsLevel; }, 5000);
@@ -330,14 +325,17 @@ function fillStats(dl, t, more = null) { // more: a second list, for the numbers
   dl.textContent = ''; if (more) more.textContent = ''; for (const [k, v] of rows) if (v) { const a = document.createElement('dt'), b = document.createElement('dd'); a.textContent = k; b.textContent = v; (more && EXTRA.has(k) ? more : dl).append(a, b); }
 }
 let cameFrom = null; // where the keyboard was before pausing
+function planNow() { // the workout's own controls, on the pause screen
+  const on = !!run && !run.done, c = on && nowOn(run); $('pausePlan').hidden = !on; if (on) { put('planNow', `${c?.step ? stepName(c.step, run.ftp) : 'Open road'}, targets at ${Math.round(run.scale * 100)}%`); $('skip').hidden = placed(run.workout); }
+}
 function push(by) { if (!run || run.done) return; run.scale = clamp(Math.round((run.scale + by) * 100) / 100, 0.5, 1.5); toast(`Targets at ${Math.round(run.scale * 100)}%`); }
 const onward = () => { if (!run || run.done || placed(run.workout)) return; skip(run); pipped = 0; if (run.done) run.overAt = performance.now(); else toast('Skipped to the next step'); audio?.chime(true); hud(); };
-$('easier').onclick = () => push(-0.05); $('harder').onclick = () => push(0.05); $('skip').onclick = onward;
+for (const [id, does] of [['easier', () => push(-0.05)], ['harder', () => push(0.05)], ['skip', onward]]) $(id).onclick = () => { does(); planNow(); if ($('pausePlan').hidden) $('resume').focus(); };
 const showHud = (on) => { $('hud').hidden = $('hud').inert = !on; };
 function stats(title, over) {
   if ($('done').hidden) cameFrom = document.activeElement; showHud(false); $('bikeMsg').textContent = bike.lost ? `${bike.name} is disconnected. Pedal to wake it, then reconnect.` : ''; $('reconnect').hidden = !bike.lost || over;
   running = false; audio.pause(true); awake(false); $('cue').hidden = true; $('doneTitle').textContent = title; $('resume').hidden = over; $('quit').textContent = over ? 'Back to menu' : testing ? 'End test ride' : 'Stop for today';
-  rec.stop(); if (rec.worthKeeping) keepPlace(); fillStats($('stats'), { distance: st.s - st.start, time: st.ride, joules: st.joules, up: st.up, matched: st.f.clear, ...bodyTotals(rec.samples, st, body()), workout: worked(run) ? outcome(run) : null }, $('stats2')); $('pauseSound').hidden = over; if (!over) $('moreStats').open = false;
+  rec.stop(); if (rec.worthKeeping) keepPlace(); fillStats($('stats'), { distance: st.s - st.start, time: st.ride, joules: st.joules, up: st.up, matched: st.f.clear, ...bodyTotals(rec.samples, st, body()), workout: worked(run) ? outcome(run) : null }, $('stats2')); $('pauseMore').hidden = $('keys').hidden = over; planNow(); if (!over) $('moreStats').open = $('keys').open = false;
   const by = over && worked(run) ? stepResults(outcome(run)) : null; $('stepBox').replaceChildren(...(by ? [by] : [])); if (by) by.open = run.workout.steps.length <= 14; const test = run?.workout.id === 'ftp-test' && run.scale > 0 ? run.log[run.workout.steps.findIndex((s) => s.open)] : null, best = test?.secs > 1190 ? Math.round(test.joules / test.secs * 0.95) : 0;
   $('ftpDone').hidden = !over || !(best >= 50 && best <= 500); $('ftpDone').firstChild.textContent = `This test puts your FTP at ${best} W.`; $('keepFtp').hidden = body().ftp === best; $('keepFtp').textContent = 'Use it'; $('keepFtp').onclick = () => { $('ftp').value = best; save(); $('keepFtp').hidden = true; $('ftpDone').firstChild.textContent = `Your FTP is now ${best} W.`; $('quit').focus(); };
   if (over) $('heartMenu').append($('heart')); else $('heartPause').append($('heart')); heartBox();
@@ -366,7 +364,7 @@ $('toHistory').onclick = () => { cameByButton = true; location.hash = 'history';
 $('histBack').onclick = () => { if (cameByButton) history.back(); else { history.replaceState(null, '', location.pathname + location.search); showHistory(); } };
 addEventListener('hashchange', () => show()); addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('history').hidden) $('histBack').click(); });
 $('reconnect').onclick = async () => { const b = bike, r = $('reconnect'); r.disabled = true; $('bikeMsg').textContent = `Looking for ${b.name}…`; const ok = await b.reconnect(); r.disabled = false; if (bike !== b) return; r.hidden = ok; $('bikeMsg').textContent = ok ? `${b.name} is back.` : `Couldn't find ${b.name}. Check it's on and close by, then try again.`; if (ok) $('resume').focus(); };
-$('mute').onclick = mute; $('pause').onclick = pause; $('resume').onclick = resume;
+$('pause').onclick = pause; $('resume').onclick = resume;
 $('quit').onclick = () => { if (!$('resume').hidden) { stats('Ride ended', true); return; } bike.stop(); bike = null; rec = null; run = null; testing = false; showLab(false); riding = running = false; $('done').hidden = true; $('heartMenu').append($('heart')); showHud(false); $('menu').hidden = false; sumUp(); $('msg').textContent = ''; $('goOn').checked = true; ROUTES.free.seed = dice(); reset(kind); history.replaceState(null, '', location.pathname + location.search); show(); };
 $('simulate').onclick = () => begin(simulatedBike());
 async function connect(all) {
@@ -382,7 +380,7 @@ $('sim').onclick = (e) => { const b = e.target.closest('button'); if (!b || !bik
 addEventListener('keydown', (e) => {
   if (!riding || /INPUT|SELECT/.test(e.target.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key, onOff = () => (running ? pause() : $('resume').hidden || resume()); if (key === ' ' && e.target.closest?.('button,summary')) return; // the space bar presses what is in focus
-  const always = { p: onOff, ' ': onOff, Escape: () => ($('keys').hidden || !running ? onOff() : showKeys(false)) }, live = { ArrowUp: () => bike.turn(1), ArrowDown: () => bike.turn(-1), ArrowRight: () => bike.pace(5), ArrowLeft: () => bike.pace(-5), t: () => testing && showLab($('lab').hidden), v: () => lookFrom(!first), m: mute, e: () => push(-0.05), h: () => push(0.05), n: onward, '?': () => showKeys($('keys').hidden) };
+  const always = { p: onOff, ' ': onOff, Escape: onOff }, live = { ArrowUp: () => bike.turn(1), ArrowDown: () => bike.turn(-1), ArrowRight: () => bike.pace(5), ArrowLeft: () => bike.pace(-5), t: () => testing && showLab($('lab').hidden), v: () => lookFrom(!first), m: mute, e: () => push(-0.05), h: () => push(0.05), n: onward, '?': () => { pause(); $('keys').open = true; $('keys').scrollIntoView({ block: 'nearest' }); } };
   const k = always[key] || (running && live[key]); if (k && !(e.repeat && always[key])) { e.preventDefault(); k(); hud(); }
 });
 window.velohaze = { get st() { return st; }, get bike() { return bike; }, get audio() { return audio; }, get rec() { return rec; }, get run() { return run; }, get route() { return route; }, get frames() { return frames; }, lab, look, jump, view, step }; // for testing

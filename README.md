@@ -10,7 +10,7 @@ npm start
 
 You need [Node](https://nodejs.org) 20 or newer, and nothing else. Open http://localhost:8421 in Chrome or Edge (they can connect to Bluetooth bikes). Other browsers can ride with the simulated bike.
 Without a bike: up and down arrows turn the knob, left and right change how fast you pedal, Esc pauses.
-Press V, or choose **First person**, to ride through the rider's eyes. M mutes, P or the space bar pauses, and ? lists every shortcut.
+While you ride, the screen shows only your speed, power, pedalling speed, distance, time and knob. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. V switches between riding behind the rider and through their eyes, M mutes, and P or the space bar pauses.
 
 ## Ways to ride
 
@@ -37,7 +37,7 @@ Any device that sends the standard Bluetooth heart rate works. **Using a watch?*
 
 This comes from the makers' help pages and other riders' reports. None of these watches has been tested with Velohaze yet.
 
-- **While riding:** heart rate, a warning when the monitor's battery is under 20%, and left and right balance if your power meter says which leg is which.
+- **While riding:** heart rate, and a warning when the monitor's battery is under 20%. Left and right balance, if your power meter says which leg is which, is on the pause screen under **More numbers**.
 - **Zones:** under **Settings**, enter your highest heart rate for zones 1 to 5, and your FTP for power zones, intensity and training stress.
 - **After a ride:** average and highest heart rate, normalized power (from 30 seconds on), main zones, balance and calories.
 
@@ -87,7 +87,7 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage,
 
 Pick one under **Workouts**. It runs on the endless road unless you choose another, and while it runs, the workout decides what your knob should do instead of the land. The haze lifts while you are on target.
 
-On screen: the step and its countdown, your power and pedalling speed against the target, and what to do about it, such as "Turn up to 7 (+3), pedal slower". Short beeps count down the last three seconds. The strip at the bottom shows the whole workout. E and H make it easier or harder by 5%, and N skips a step.
+On screen: the step and its countdown, your power and pedalling speed against the target, and what to do about it, such as "Turn up to 7 (+3), pedal slower". Short beeps count down the last three seconds. The strip at the bottom shows the whole workout. The next step is announced shortly before it starts. On the pause screen you can make the workout easier or harder, or skip a step. On a keyboard, E and H make it easier or harder by 5%, and N skips a step.
 
 - **Ready-made:** high gear strength, fast legs, sweet spot, hard 3-minute efforts, 30 seconds on and off, easy endurance, and a 20-minute FTP test.
 - **Your own files:** `.zwo`, `.erg` and `.mrc`, which most training apps can export. FIT workout files can't be read yet.

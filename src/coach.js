@@ -25,13 +25,14 @@ function gauge(box, a, b, mid, mine, side, unit) { // the band stays in the midd
   return { band(lo, hi) { band.style.left = `${at(lo)}%`; band.style.right = `${100 - at(hi)}%`; mark.style.left = `${at(mine)}%`; } };
 }
 export function showGuide(r, { level, cadence, land, t }) { // returns what a screen reader should hear
-  const c = now(r), box = $('guide'); if (!c) { box.className = 'over'; put($('gName'), 'Workout done'); put($('gNext'), 'Ride on for as long as you like.'); put($('gLeft'), ''); put($('gTip'), ''); return 'Workout done'; }
-  const ad = advise(r, { level, cadence }), next = c.next && describe(c.next, r.ftp, r.scale), tip = tipAt(r), many = r.workout.steps.length; box.className = c.step && c.target.cad && c.target.cad[1] <= 70 ? 'slow' : '';
-  put($('gName'), c.step ? stepName(c.step, r.ftp) : 'Open road'); put($('gLeft'), c.left === null ? '' : c.unit === 's' ? clock(c.left) : metres(c.left)); put($('gNext'), next ? `Next: ${next[0]}, ${next[1]}, ${next[2]}` : c.step && many > 1 ? 'Last step' : '');
+  const c = now(r), box = $('guide'); if (!c) { box.className = 'over'; put($('gName'), 'Workout done'); put($('gLeft'), ''); put($('gTip'), ''); return 'Workout done'; }
+  const ad = advise(r, { level, cadence }), next = c.next && describe(c.next, r.ftp, r.scale), near = c.left !== null && c.left <= (c.unit === 's' ? 20 : 200), tip = near && next ? `Next: ${next[0]}, ${next[1]}, ${next[2]}` : tipAt(r); // what comes next is only news shortly before it does
+  box.className = c.step && c.target.cad && c.target.cad[1] <= 70 ? 'slow' : '';
+  put($('gName'), c.step ? stepName(c.step, r.ftp) : 'Open road'); put($('gLeft'), c.left === null ? '' : c.unit === 's' ? clock(c.left) : metres(c.left));
   const { lo, mid, hi, cad } = c.target || { lo: null, cad: null }; $('gPower').hidden = lo === null; $('gLegs').hidden = !cad; $('gauges').hidden = lo === null && !cad;
   if (lo !== null) gauge($('gPower'), mid, mid, mid, r.watts, ad.power, 'W').band(lo, hi); if (cad) gauge($('gLegs'), cad[0], cad[1], (cad[0] + cad[1]) / 2, r.rpm, ad.legs, 'rpm').band(cad[0], cad[1]);
   const free = c.free && !c.step?.open, say = free && r.began && cadence >= 5 ? land || ad.say || 'Ride as you like' : ad.say || 'Ride as you like'; if (say !== shown && (t - shownAt > 1200 || shown === '')) { shown = say; shownAt = t; } // held for a moment so it can be read
-  put($('gSay'), shown); $('gSay').className = shown === 'On target' ? 'ok' : c.free ? '' : 'off'; put($('gTip'), tip); $('gTip').hidden = !tip; $('gNext').hidden = !!tip && innerHeight < 560;
+  put($('gSay'), shown); $('gSay').className = shown === 'On target' ? 'ok' : c.free ? '' : 'off'; put($('gTip'), tip);
   return `${stepName(c.step || { name: 'Open road' }, r.ftp)}. ${c.step ? describe(c.step, r.ftp, r.scale).slice(1).join(', ') : ''}`;
 }
 export const freshGuide = () => { shown = ''; shownAt = 0; };

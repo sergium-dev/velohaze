@@ -5,8 +5,12 @@ export const T = 0, DIST = 1, SPEED = 2, POWER = 3, CAD = 4, LEVEL = 5, TARGET =
 const SAVE_EVERY = 5, SHORTEST = 5; // seconds between saves; readings needed before a ride is worth keeping
 
 export function createRecorder(read, persist, now = Date.now) {
-  const samples = []; let clock = 0, on = false, dirty = 0, since = 0, saving = Promise.resolve();
+  const samples = []; let clock = 0, on = false, dirty = 0, since = 0, saving = Promise.resolve(), busy = false, waiting = null;
   const row = (sec, start, was) => { const r = read(), s = [sec, ...r.slice(0, START - 1), start, ...r.slice(START - 1)]; if (was?.[RR]) { while (s.length < RR) s.push(null); s[RR] = [...was[RR], ...(s[RR] || [])]; } return s; };
+  const write = () => {
+    const from = dirty; dirty = samples.length - 1; busy = true; // the last reading may still change, so it is written again next time
+    return (saving = persist(from).then(() => { rec.error = null; }, (e) => { rec.error = e; dirty = Math.min(dirty, from); }).then(() => { busy = false; }));
+  };
   const rec = {
     samples, error: null, get worthKeeping() { return samples.length >= SHORTEST; },
     tick(dt, moving) {
@@ -20,10 +24,9 @@ export function createRecorder(read, persist, now = Date.now) {
       if (!on) return; on = false; const i = samples.length - 1, last = samples[i];
       if (last) samples[i] = row(last[T], last[START], last); rec.save();
     },
-    save() {
+    save() { // one at a time: while one is being written, later ones wait together as a single save
       since = 0; if (!rec.worthKeeping) return saving;
-      const from = dirty; dirty = samples.length - 1; // the last reading may still change, so it is written again next time
-      return (saving = persist(from).then(() => { rec.error = null; }, (e) => { rec.error = e; dirty = Math.min(dirty, from); }));
+      return busy ? (waiting ||= saving.then(() => { waiting = null; return write(); })) : write();
     },
     newStretch: 0,
   };

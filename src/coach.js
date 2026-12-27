@@ -11,7 +11,11 @@ export function blocks(c, w, h, top, workout, ftp, length, [plain, slow, fast]) 
   for (const st of workout.steps) { const a = road ? st.s : from, b = road ? (st.secs ? Math.min(st.end, st.s + st.secs * 7) : st.end) : from + st.secs, x0 = Math.round(a / total * w), x1 = Math.max(x0 + 1, Math.round(b / total * w)), gap = x1 - x0 > 3 ? 1 : 0; from = b; c.fillStyle = st.cad && st.cad[1] <= 70 ? slow : st.cad && st.cad[0] >= 95 ? fast : plain;
     for (let x = x0; x < x1 - gap; x++) { const { mid } = aim(st, (x - x0) / (x1 - x0), ftp), share = mid === null ? (st.open ? 1 : 0.4) : mid / ftp, t = Math.round(5 + Math.min(1, share / 1.25) * (h - 5)); c.fillRect(x, top + h - t, 1, t); } }
 }
-export function preview(canvas, workout, ftp, length) { const w = canvas.width = Math.max(200, Math.round(canvas.clientWidth)), h = canvas.height = 56; blocks(canvas.getContext('2d'), w, h, 0, workout, ftp, length, ['#b9aeb4', '#ffb45c', '#8fdccd']); }
+export function hills(canvas, route) { // the road's shape, from start to finish
+  const w = canvas.width = Math.max(200, Math.round(canvas.clientWidth)), h = canvas.height = Math.max(20, Math.round(canvas.clientHeight)), c = canvas.getContext('2d'), n = Math.floor(route.length / 5); let lo = 1e9, hi = -1e9; for (let i = 0; i <= n; i++) { lo = Math.min(lo, route.Y[i]); hi = Math.max(hi, route.Y[i]); }
+  c.fillStyle = '#b9aeb4'; for (let x = 0; x < w; x++) { const t = Math.round(4 + (route.Y[Math.round(x / (w - 1) * n)] - lo) / Math.max(hi - lo, 40) * (h - 4)); c.fillRect(x, h - t, 1, t); }
+}
+export function preview(canvas, workout, ftp, length, h = 56) { const w = canvas.width = Math.max(200, Math.round(canvas.clientWidth)), _ = canvas.height = h; blocks(canvas.getContext('2d'), w, h, 0, workout, ftp, length, ['#b9aeb4', '#ffb45c', '#8fdccd']); }
 export const stepList = (workout, ftp) => workout.steps.map((s) => { const [name, long, what] = describe(s, ftp), li = el('li'); li.append(el('b', name), ` ${long}, ${what}`); return li; });
 
 // The panel while riding. `land` is what the ordinary game would say, for parts with no target.

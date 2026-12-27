@@ -22,8 +22,8 @@ export const ROUTES = {
 };
 
 // Stretches of road, each with one gradient. Climbs are short because riders are slow on them.
-export function makeSegments(kind) {
-  const R = ROUTES[kind], r = rng(R.seed), total = R.km * 1000, segs = [];
+export function makeSegments(kind, R = ROUTES[kind]) {
+  const r = rng(R.seed), total = R.km * 1000, segs = [];
   let s = 0, height = 0, climbing = 0, last = '';
   const add = (len, grade, surface = 'road') => { segs.push({ s, len, grade, surface }); s += len; height += len * grade / 100; };
   add(250, 0);
@@ -46,8 +46,8 @@ export function makeSegments(kind) {
   return segs;
 }
 
-export function makeRoute(kind) {
-  const segs = makeSegments(kind), length = ROUTES[kind].km * 1000, seed = ROUTES[kind].seed;
+export const makeRoute = (kind, R = ROUTES[kind]) => layRoad(kind, makeSegments(kind, R), R.km * 1000, R.seed);
+export function layRoad(kind, segs, length, seed) { // turns stretches of gradient into a winding road
   const n = Math.ceil((length + TAIL) / STEP) + 4, X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n), H = new Float64Array(n), G = new Float32Array(n);
   let j = 0;
   for (let i = 0; i < n; i++) {

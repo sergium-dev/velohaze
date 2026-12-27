@@ -15,11 +15,11 @@ test('shortcuts work with Caps Lock on, and are listed', async ({ page }) => {
   for (const key of ['P', 'Space']) { await page.keyboard.press(key); await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible(); await page.keyboard.press(key); await expect(page.locator('#hud')).toBeVisible(); }
 });
 test('muting goes back to the sound you had', async ({ page }) => {
-  await page.goto('/'); await page.locator('#sound').selectOption('ambient'); await page.locator('#simulate').click(); const mode = () => inPage(page, () => window.velohaze.audio.state.mode), b = page.getByRole('button', { name: 'Mute' });
+  await page.goto('/#settings'); await page.locator('#sound').selectOption('ambient'); await page.goto('/#ready'); await page.locator('#simulate').click(); const mode = () => inPage(page, () => window.velohaze.audio.state.mode), b = page.getByRole('button', { name: 'Mute' });
   await b.click(); expect(await mode()).toBe('off'); await expect(b).toHaveAttribute('aria-pressed', 'true'); await b.click(); expect(await mode()).toBe('ambient'); await page.keyboard.press('m'); expect(await mode()).toBe('off'); await expect(page.locator('#sound2')).toHaveValue('off');
 });
 test('a file held over the menu shows where to drop it', async ({ page }) => {
-  await page.goto('/'); const over = () => inPage(page, () => { const d = new DataTransfer(); d.items.add(new File(['x'], 'a.gpx')); dispatchEvent(new DragEvent('dragover', { dataTransfer: d, cancelable: true })); });
+  await page.goto('/#ready'); const over = () => inPage(page, () => { const d = new DataTransfer(); d.items.add(new File(['x'], 'a.gpx')); dispatchEvent(new DragEvent('dragover', { dataTransfer: d, cancelable: true })); });
   await over(); await expect(page.locator('#drop')).toBeVisible(); await expect(page.locator('#drop')).toBeHidden(); // it leaves when the file does
   await page.locator('#simulate').click(); await over(); await expect(page.locator('#drop')).toBeHidden();
 });
@@ -34,16 +34,16 @@ test('the knob box tells how the haze is doing', async ({ page }) => {
 });
 test('a test ride can be dragged along the hills, an ordinary one can not', async ({ page }) => {
   const drag = async () => { const b = await page.locator('#profile').boundingBox(); await page.mouse.move(b.x + b.width * .3, b.y + 20); await page.mouse.down(); await page.mouse.move(b.x + b.width * .5, b.y + 20, { steps: 3 }); await page.mouse.up(); return (await state(page)).s; };
-  await page.goto('/?test&ride=valley'); const s = await drag(); expect(s).toBeGreaterThan(19500); expect(s).toBeLessThan(20500); await page.goto('/?ride=valley'); await page.locator('#simulate').click(); expect(await drag()).toBeLessThan(100);
+  await page.goto('/?test&ride=valley'); const s = await drag(); expect(s).toBeGreaterThan(19500); expect(s).toBeLessThan(20500); await page.goto('/?ride=valley#ready'); await page.locator('#simulate').click(); expect(await drag()).toBeLessThan(100);
 });
 test('a climb level below the flat one is pointed out', async ({ page }) => {
-  await page.goto('/'); await page.getByLabel('Hard but doable on a climb').fill('3'); await expect(page.locator('#knobMsg')).toContainText('higher than 4, so rides will use 5'); await expect(page.locator('#climb')).toHaveAttribute('aria-invalid', 'true'); await page.getByLabel('Hard but doable on a climb').fill('9'); await expect(page.locator('#knobMsg')).toBeHidden();
+  await page.goto('/#settings'); await page.getByLabel('Hard but doable on a climb').fill('3'); await expect(page.locator('#knobMsg')).toContainText('higher than 4, so rides will use 5'); await expect(page.locator('#climb')).toHaveAttribute('aria-invalid', 'true'); await page.getByLabel('Hard but doable on a climb').fill('9'); await expect(page.locator('#knobMsg')).toBeHidden();
 });
 
 test('a test ride has a made-up heart rate that can be set, and its files can be downloaded', async ({ page }) => {
-  await page.goto('/'); await page.locator('#zoneSet summary').click(); await page.getByLabel('Highest heart rate').fill('200'); await page.reload(); await expect(page.locator('#maxHr')).toHaveValue('200'); await page.locator('#test').click();
+  await page.goto('/#settings'); await page.getByLabel('Highest heart rate').fill('200'); await page.reload(); await expect(page.locator('#maxHr')).toHaveValue('200'); await page.goto('/?test');
   await expect(page.locator('#bpm')).toHaveText(/^\d+$/); await expect(page.locator('#bal')).toHaveText(/^L\d\d R\d\d$/); await page.getByRole('slider', { name: 'Heart rate' }).fill('185'); await expect(page.locator('#bpm')).toHaveText('185'); await expect(page.locator('#zone')).toHaveText('Z5');
-  await page.getByRole('button', { name: '16×' }).click(); await expect.poll(async () => (await state(page)).readings, { timeout: 20_000 }).toBeGreaterThan(40); await page.locator('#pause').click(); await expect(page.locator('#stats')).toContainText('Normalized power'); await page.getByRole('button', { name: 'End test ride' }).click();
-  const wait = page.waitForEvent('download'); await page.locator('#done').getByRole('button', { name: 'Download CSV' }).click(); expect(await (await import('node:fs/promises')).readFile(await (await wait).path(), 'utf8')).toMatch(/,185,\d+(\.\d)?,\n/); await page.getByRole('button', { name: 'Back to menu' }).click(); await page.getByRole('button', { name: 'History' }).click(); await expect(page.locator('#histEmpty')).toBeVisible();
+  await page.getByRole('button', { name: '16×' }).click(); await expect.poll(async () => (await state(page)).readings, { timeout: 20_000 }).toBeGreaterThan(40); await page.locator('#pause').click(); await expect(page.locator('#stats2')).toContainText('Normalized power'); await page.getByRole('button', { name: 'End test ride' }).click();
+  const wait = page.waitForEvent('download'); await page.getByText('Download this ride').click(); await page.locator('#done').getByRole('button', { name: 'Download CSV' }).click(); expect(await (await import('node:fs/promises')).readFile(await (await wait).path(), 'utf8')).toMatch(/,185,\d+(\.\d)?,\n/); await page.getByRole('button', { name: 'Back to menu' }).click(); await page.getByRole('button', { name: 'History' }).click(); await expect(page.locator('#histEmpty')).toBeVisible();
 });
-test('an ordinary ride without a monitor shows no heart rate', async ({ page }) => { await page.goto('/'); await page.locator('#simulate').click(); await page.waitForTimeout(500); await expect(page.locator('#heartRow')).toBeHidden(); await expect(page.locator('#bal')).toBeHidden(); });
+test('an ordinary ride without a monitor shows no heart rate', async ({ page }) => { await page.goto('/#ready'); await page.locator('#simulate').click(); await page.waitForTimeout(500); await expect(page.locator('#heartRow')).toBeHidden(); await expect(page.locator('#bal')).toBeHidden(); });

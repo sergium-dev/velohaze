@@ -9,6 +9,7 @@ test('speeds are realistic', () => {
   assert.ok(steady(0, -14) > 95 && steady(0, -14) < 125, 'steep descent ' + steady(0, -14));
   assert.equal(steady(0, 3), 0);
 });
+test('crawling up the steepest climb still lifts the haze', () => { const f = W.newFlow(); for (let i = 0; i < 300; i++) W.stepFlow(f, { level: 8, target: 8, cue: 0, speed: 0.5, pedalling: true }, 0.05, 0.1); assert.ok(f.flow > 0.9); });
 test('turning the knob up helps on a climb', () => assert.ok(steady(W.simPower(6, 60), 4) > 2 * steady(W.simPower(3, 60), 4)));
 test('simulated bike matches the real one', () => { for (const [l, c, w] of [[1, 48, 7], [2, 41, 12], [6, 41, 94]]) assert.ok(Math.abs(W.simPower(l, c) - w) <= 3, `level ${l}: ${W.simPower(l, c)} vs ${w}`); });
 for (const kind of Object.keys(W.ROUTES)) test('route ' + kind, () => {

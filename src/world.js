@@ -111,7 +111,7 @@ export const newFlow = () => ({ flow: 0.15, clear: 0, since: 99, cue: 0 });
 // The haze: clears while the knob fits the land, closes in when it doesn't. There are a few seconds of grace after each change.
 export function stepFlow(f, { level, target, max, cue, speed, pedalling }, ds, dt) {
   if (cue !== f.cue) { f.cue = cue; f.since = 0; } else f.since += dt;
-  const off = offBy(level, target, max), moving = speed > 0.8 && (pedalling || speed > 5);
+  const off = offBy(level, target, max), moving = speed > 0.25 /* the steepest climbs are ridden at walking pace */ && (pedalling || speed > 5);
   let rate = 0;
   if (!moving) rate = -1 / 60;
   else if (off === 0) rate = 1 / 28;

@@ -94,7 +94,7 @@ export function trackRoute(kind, track, seed) { // the same shape makeRoute give
   for (let i = 0, h = 0; i < n; i++) {
     const s = i * STEP, past = smooth(length - 60, length + 120, s), k = Math.min(i, m - 1), want = 1.2 * Math.tanh((local[k] - base[k]) / 1.2) * smooth(0, 250, s) * (1 - past) + past * 0.7 * (noise(s / 500, seed) - 0.5);
     h += clamp(want - h, -0.04, 0.04); raw[i] = h; // no bend tighter than about 125 m
-    G[i] = i < m - 1 ? clamp((up[i + 1] - up[Math.max(i - 1, 0)]) / ((i ? 2 : 1) * STEP) * 100, -22, 22) : 0;
+    G[i] = i < m - 1 ? clamp((up[i + 1] - up[Math.max(i - 1, 0)]) / ((i ? 2 : 1) * STEP) * 100, -30, 30) : 0;
   }
   const soft = average(raw, 3), last = G[m - 2] || 0; for (let i = m - 1; i < n; i++) G[i] = last * (1 - smooth(0, 100, (i - m + 1) * STEP));
   Y[0] = up[0] - SEA; let climb = 0;

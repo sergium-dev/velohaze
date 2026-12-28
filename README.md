@@ -15,7 +15,7 @@ You need [Node](https://nodejs.org) 20 or newer, and nothing else. Open http://l
 3. **Start riding.** The bike and monitor stay connected for the next ride.
 
 Without a bike: up and down arrows change the resistance, left and right change how fast you pedal, Esc pauses.
-While you ride, the screen shows only your speed, power, pedalling speed, distance, time and knob. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. The camera moves with your effort: it sways and drops in low when you sprint, and a sudden jump leaves it behind for a moment. A sprint is measured against your FTP, or your weight if you haven't set one. It holds still if your device is set to reduce motion. V switches between riding behind the rider and through their eyes, M mutes, and P or the space bar pauses.
+While you ride, the screen shows only your speed, power, pedalling speed, distance, time and knob. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. The rider stands up on the pedals in a sprint and on climbs steeper than about 6%, and the bike rocks from side to side. Otherwise the view is still. A sprint is measured against your FTP, or your weight if you haven't set one. If your device is set to reduce motion, the rider stays seated. V switches between riding behind the rider and through their eyes, M mutes, and P or the space bar pauses.
 
 ## Ways to ride
 
@@ -79,7 +79,7 @@ It isn't in the menu. Open http://localhost:8421/?test to start in one straight 
 
 - **Who turns the knob:** you, a quick rider who follows every change, or a late one who loses the haze.
 - **Time:** from a quarter speed to 16 times faster.
-- **Place:** drag the slider or the hills at the bottom, or jump to the next climb, descent or gravel, the steepest parts, or just before the finish.
+- **Place:** drag the slider or the hills at the bottom, or jump to the next climb, descent or gravel, the steepest parts, or just before the finish. **30%** switches to a 4 km road with climbs and descents of up to 30%.
 - **Power**, **heart rate**, **clarity**, **time of day** and **weather:** the game decides until you change one. **Auto** hands one back, **Reset** hands them all back. `?hour=21&weather=rain` in the address does the same.
 - **Diagnostics, what the physics is doing:** the speed you would settle at on this slope, and the watts going to or coming from your legs, the hill, the tyres and the air.
 - **Diagnostics, what the game is doing:** whether the knob matches, whether the haze is clearing or closing in, and the frame rate.
@@ -91,7 +91,7 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage,
 ## How it works
 
 - `src/world.js`: route, speed physics and what the land asks for
-- `src/camera.js`: how the camera moves with your effort
+- `src/camera.js`: how the rider stands up, and how steep hills look
 - `src/trainer.js`: the kinds of trainer, their words, and feeling the effort when there is no number
 - `src/gpx.js`: turns a GPX file into a route
 - `src/trip.js`: makes a road with the distance and climbing you ask for

@@ -1,5 +1,6 @@
 // The world, drawn with WebGL2 at about 270 lines and scaled up. Every shape is generated here; there are no image or model files.
 import { STEP, noise, mix, clamp, smooth, rng, roadAt } from './world.js';
+import { shownSlope } from './camera.js';
 const CH = 100, AHEAD = 9, BEHIND = 1; // chunk length in metres, chunks kept ahead and behind
 const NEAR = 1, DETAIL = 60; // chunks ahead with grass, bushes and rocks; metres within which trees are fully detailed
 const US = [-150, -115, -85, -62, -45, -32, -22, -15, -10, -6.5, -4.2, -3, 0, 3, 4.2, 6.5, 10, 15, 22, 32, 45, 62, 85, 115, 150];
@@ -221,30 +222,30 @@ export function createRenderer(canvas) {
   // camera and rider, in metres relative to the camera so 300 km from the start is as steady as the first metre
   const cam = { x: 0, y: 0, z: 0 }, A = {}, B = {}, C = {};
   let riders = 0, turn = 0, shaded = 0, under = 0; // boxes that make up the rider, and how much a tree is shading them
-  function frameOf(st) { // the rider's own directions: forward, up and right
-    const f = norm([Math.sin(A.heading), A.grade / 100, -Math.cos(A.heading)]), r0 = [Math.cos(A.heading), 0, Math.sin(A.heading)], up0 = norm(cross(r0, f)), up = norm(up0.map((x, i) => x * Math.cos(st.lean) + r0[i] * Math.sin(st.lean)));
+  function frameOf(st, rock = 0) { // the rider's own directions: forward, up and right. rock = the bike swinging under a rider who stands up
+    const tip = st.lean + rock, f = norm([Math.sin(A.heading), A.grade / 100, -Math.cos(A.heading)]), r0 = [Math.cos(A.heading), 0, Math.sin(A.heading)], up0 = norm(cross(r0, f)), up = norm(up0.map((x, i) => x * Math.cos(tip) + r0[i] * Math.sin(tip)));
     return { f, r0, up0, up, r: norm(cross(f, up)) };
   }
-  function drawRider(st, crank, wheel, { f, r0, up, r }, own, dark) { // own = seen through the rider's eyes, so the body only casts its shadow
-    const o = [A.x + r0[0] * st.u - cam.x, A.y - cam.y, A.z + r0[2] * st.u - cam.z], p = (x, y, z) => [0, 1, 2].map((i) => o[i] + f[i] * x + up[i] * y + r[i] * z), body = (a, b, w, d, c, e = 0) => bar(a, b, w, d, c, own ? 2 : e);
+  function drawRider(st, crank, wheel, me, own, dark) { // own = seen through the rider's eyes, so the body only casts its shadow
+    const { r0 } = me, up1 = st.pose.stand, o = [A.x + r0[0] * st.u - cam.x, A.y - cam.y, A.z + r0[2] * st.u - cam.z], bikeAt = st.pose.rock ? frameOf(st, st.pose.rock) : me, on = ({ f, up, r }) => (x, y, z) => [0, 1, 2].map((i) => o[i] + f[i] * x + up[i] * y + r[i] * z), p = on(bikeAt) /* the bike */, q = on(me) /* the body, which stays upright while the bike rocks */, half = (x, y, z) => { const a = p(x, y, z), b = q(x, y, z); return a.map((v, i) => (v + b[i]) / 2); }, body = (a, b, w, d, c, e = 0) => bar(a, b, w, d, c, own ? 2 : e);
     const bike = [.16, .52, .56], black = [.12, .11, .15], skin = [.78, .56, .44], jersey = [.93, .55, .24], shorts = [.17, .17, .24], cream = [.94, .90, .80];
     for (const x of [-.46, .56]) { const n = 14; for (let i = 0; i < n; i++) { const a = i / n * 6.283 + wheel, b = (i + 1) / n * 6.283 + wheel; bar(p(x + Math.cos(a) * .33, .34 + Math.sin(a) * .33, 0), p(x + Math.cos(b) * .33, .34 + Math.sin(b) * .33, 0), .045, .045, black); } for (let i = 0; i < 3; i++) { const a = i * 1.047 + wheel; bar(p(x + Math.cos(a) * .31, .34 + Math.sin(a) * .31, 0), p(x - Math.cos(a) * .31, .34 - Math.sin(a) * .31, 0), .012, .012, [.5, .5, .55]); } }
     const bob = Math.sin(crank * 2) * .012, bb = [0, .29], tube = (a, b, w = .04) => bar(p(...a), p(...b), w, w, bike);
     tube([0, .29, 0], [-.16, .88, 0]); tube([-.13, .78, 0], [.42, .82, 0]); tube([0, .29, 0], [.45, .70, 0], .05); tube([-.46, .34, 0], [0, .29, 0], .028); tube([-.46, .34, 0], [-.13, .78, 0], .028); tube([.41, .86, 0], [.56, .34, 0], .034);
     body(p(-.30, .93, 0), p(-.04, .94, 0), .13, .05, black); bar(p(.50, .92, -.21), p(.50, .92, .21), .035, .035, black); bar(p(.46, .86, 0), p(.50, .92, 0), .035, .035, black);
-    const hip = [-.18, 1.0 + bob], sh = [.24, 1.40 + bob];
+    const hip = [-.18 + .15 * up1, 1.0 + .06 * up1 + bob], sh = [.24 + .10 * up1, 1.40 + .07 * up1 + bob], el = [.33 + .06 * up1, 1.13 + .05 * up1 + bob], head = [.10 * up1, .07 * up1 + bob]; // out of the saddle: hips up and forward
     for (const s of [-1, 1]) {
       const a = -crank + (s > 0 ? 0 : Math.PI), ft = [bb[0] + Math.cos(a) * .17, bb[1] + Math.sin(a) * .17 + .05], dx = ft[0] - hip[0], dy = ft[1] - hip[1], d = Math.min(Math.hypot(dx, dy), .89), l1 = .45, l2 = .46, t = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)), b = Math.atan2(dy, dx) + t, kn = [hip[0] + Math.cos(b) * l1, hip[1] + Math.sin(b) * l1];
       bar(p(bb[0], bb[1], s * .06), p(ft[0], ft[1] - .05, s * .09), .025, .025, [.55, .55, .6]);
-      bar(p(hip[0], hip[1], s * .09), p(kn[0], kn[1], s * .11), .15, .14, shorts); bar(p(kn[0], kn[1], s * .11), p(ft[0] - .03, ft[1] + .04, s * .11), .095, .09, skin); bar(p(ft[0] - .09, ft[1], s * .11), p(ft[0] + .14, ft[1] - .01, s * .11), .085, .07, cream);
-      body(p(sh[0], sh[1] - .02, s * .19), p(.33, 1.13 + bob, s * .25), .085, .085, jersey); body(p(.33, 1.13 + bob, s * .25), p(.52, .95, s * .2), .065, .065, skin);
+      bar(q(hip[0], hip[1], s * .09), half(kn[0], kn[1], s * .11), .15, .14, shorts); bar(half(kn[0], kn[1], s * .11), p(ft[0] - .03, ft[1] + .04, s * .11), .095, .09, skin); bar(p(ft[0] - .09, ft[1], s * .11), p(ft[0] + .14, ft[1] - .01, s * .11), .085, .07, cream);
+      body(q(sh[0], sh[1] - .02, s * .19), half(el[0], el[1], s * .25), .085, .085, jersey); body(half(el[0], el[1], s * .25), p(.52, .95, s * .2), .065, .065, skin);
       bar(p(.49, .93, s * .2), p(.61, .985, s * .2), .04, .045, black); bar(p(.52, .955, s * .2), p(.60, .99, s * .2), .05, .05, cream); // brake hoods and gloves
     }
-    body(p(hip[0] - .04, hip[1] - .05, 0), p(hip[0] + .12, hip[1] + .11, 0), .30, .21, shorts); body(p(hip[0] + .06, hip[1] + .06, 0), p(sh[0] - .08, sh[1] - .04, 0), .31, .20, jersey); body(p(sh[0] - .13, sh[1] - .13, 0), p(sh[0] + .02, sh[1] + .05, 0), .40, .21, jersey); body(p(hip[0] + .10, hip[1] + .02, 0), p(hip[0] + .17, hip[1] + .10, 0), .24, .23, cream); body(p(sh[0], sh[1], 0), p(.33, 1.52 + bob, 0), .10, .11, skin); body(p(.33, 1.50 + bob, 0), p(.37, 1.68 + bob, 0), .17, .19, skin); body(p(.32, 1.61 + bob, 0), p(.37, 1.74 + bob, 0), .20, .27, cream);
+    body(q(hip[0] - .04, hip[1] - .05, 0), q(hip[0] + .12, hip[1] + .11, 0), .30, .21, shorts); body(q(hip[0] + .06, hip[1] + .06, 0), q(sh[0] - .08, sh[1] - .04, 0), .31, .20, jersey); body(q(sh[0] - .13, sh[1] - .13, 0), q(sh[0] + .02, sh[1] + .05, 0), .40, .21, jersey); body(q(hip[0] + .10, hip[1] + .02, 0), q(hip[0] + .17, hip[1] + .10, 0), .24, .23, cream); body(q(sh[0], sh[1], 0), q(.33 + head[0], 1.52 + head[1], 0), .10, .11, skin); body(q(.33 + head[0], 1.50 + head[1], 0), q(.37 + head[0], 1.68 + head[1], 0), .17, .19, skin); body(q(.32 + head[0], 1.61 + head[1], 0), q(.37 + head[0], 1.74 + head[1], 0), .20, .27, cream);
     body(p(-.24, .80, 0), p(-.24, .85, 0), .06, .04, [1, .22, .16], 1); if (!own) glow(p(-.27, .83, 0), .5 + .3 * dark, [1, .2, .12], .5 + .3 * Math.sin(st.time * 5));
     bar(p(.545, .84, 0), p(.60, .84, 0), .045, .05, dark > .4 ? [1, .95, .8] : black, dark > .4 ? 1 : 0); // headlight
     riders = nb;
-    if (own) { for (const q of [-1, 1]) { bar(p(-.42, 1.10, q * .30), p(.12, 1.02 + bob, q * .30), .10, .10, jersey); bar(p(.12, 1.02 + bob, q * .30), p(.53, .965, q * .205), .07, .065, skin); } bar(p(.40, .955, 0), p(.47, .985, 0), .075, .02, black); bar(p(.41, .967, 0), p(.46, .989, 0), .055, .018, [.45, .75, .70], .7); } // your arms, and the little computer on the stem
+    if (own) for (const s of [-1, 1]) { const x = .12 + .05 * up1, y = 1.02 + .04 * up1 + bob; bar(q(-.42, 1.10 + .05 * up1, s * .30), half(x, y, s * .30), .10, .10, jersey); bar(half(x, y, s * .30), p(.53, .965, s * .205), .07, .065, skin); } // your arms
     // a soft contact shadow
     for (const x of [-.46, .56]) bar(p(x - .16, .012, 0), p(x + .16, .012, 0), .09, .01, [.14, .13, .18], 0);
   }
@@ -262,7 +263,8 @@ export function createRenderer(canvas) {
     resize(); const s = st.s, L = st.light, w = st.weather, haze = 1 - st.flow, own = !!st.first, { x: mx, y: my, back: away, roll, wide } = st.pose, gap = 4.6 + away; roadAt(R, s, A); roadAt(R, Math.max(0, s - gap), B); roadAt(R, s + 13, C); const me = frameOf(st);
     let T, ty;
     if (own) { const at = (i) => me.f[i] * (-.38 - away) + me.up[i] * (1.5 + my) + me.r[i] * mx; cam.x = A.x + me.r0[0] * st.u + at(0); cam.y = A.y + at(1); cam.z = A.z + me.r0[2] * st.u + at(2); T = [C.x + Math.cos(C.heading) * st.u * .7 - cam.x, C.y - .35 - cam.y, C.z + Math.sin(C.heading) * st.u * .7 - cam.z]; ty = Math.tan((66 + wide + Math.min(st.v, 28) * .4) * Math.PI / 360); }
-    else { const back = s < gap ? gap - s : 0, side = st.u * .5 + mx; cam.x = B.x - Math.sin(B.heading) * back + Math.cos(B.heading) * side; cam.z = B.z + Math.cos(B.heading) * back + Math.sin(B.heading) * side; cam.y = Math.max(B.y, A.y - 1.2) + 2.05 + my; T = [C.x + Math.cos(C.heading) * st.u * .4 - cam.x, C.y + 1.5 - cam.y, C.z + Math.sin(C.heading) * st.u * .4 - cam.z]; ty = Math.tan((56 + wide + Math.min(st.v, 28) * .55) * Math.PI / 360); }
+    else { const back = s < gap ? gap - s : 0, side = st.u + mx; cam.x = B.x - Math.sin(B.heading) * back + Math.cos(B.heading) * side; cam.z = B.z + Math.cos(B.heading) * back + Math.sin(B.heading) * side; cam.y = Math.max(B.y, A.y - 1.6) - Math.max(0, B.y - A.y) * .5 + 2.05 + my; T = [A.x + me.r0[0] * st.u - cam.x, 0, A.z + me.r0[2] * st.u - cam.z]; const far = 17.6 / Math.hypot(T[0], T[2]); T = [T[0] * far, C.y + 1.5 - cam.y, T[2] * far]; /* the rider is always in the middle */ ty = Math.tan((56 + wide + Math.min(st.v, 28) * .55) * Math.PI / 360); }
+    { const d = Math.hypot(T[0], T[2]), slope = own ? (C.y - A.y) / 13 : (C.y - B.y) / (13 + gap); T[1] = d * Math.tan(Math.atan2(T[1], d) - shownSlope(Math.atan(slope), own)); }
     const tilt = st.lean * (own ? .4 : .25) + roll, ex = cam.x, ey = cam.y, ez = cam.z, F = norm(T), Rt = norm(cross(F, [tilt * Math.cos(A.heading), 1, tilt * Math.sin(A.heading)])), U = cross(Rt, F), tx = ty * W / Hh, n = .12, f = 1400, pan = st.pan || 0;
     const VP = new Float32Array([Rt[0] / tx + pan * F[0], U[0] / ty, F[0] * (f + n) / (f - n), F[0], Rt[1] / tx + pan * F[1], U[1] / ty, F[1] * (f + n) / (f - n), F[1], Rt[2] / tx + pan * F[2], U[2] / ty, F[2] * (f + n) / (f - n), F[2], 0, 0, -2 * f * n / (f - n), 0]);
     const bright = 1 - .74 * L.dark, grey = [.64 * bright, .63 * bright, .68 * bright], veil = (c, k, by) => c.map((x, j) => mix(x, grey[j] * k, haze * by)), glowing = L.clear * (1 - .75 * haze) * (L.night > .5 ? .4 : 1);

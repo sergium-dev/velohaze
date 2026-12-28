@@ -16,10 +16,7 @@ No account, no subscription, no ads. Your rides stay on your own computer.
 2. **Choose your ride**: a road and, if you like, a workout.
 3. **Start riding.**
 
-Prefer to keep your own copy?
-
-- **One file:** download [velohaze.html](https://github.com/sergium-dev/velohaze/releases/latest/download/velohaze.html) and open it in Chrome or Edge. It works without internet.
-- **The source code:** install [Node](https://nodejs.org) 20 or newer, download this project, run `npm start` in its folder and open http://localhost:8421.
+Prefer to run your own copy? Install [Node](https://nodejs.org) 20 or newer, download this project, run `npm start` in its folder and open http://localhost:8421.
 
 **Safari, Firefox, iPhone and iPad** can't connect to Bluetooth bikes, but you can look around on a simulated one.
 

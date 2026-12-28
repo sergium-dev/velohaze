@@ -65,4 +65,4 @@ They can't tell you how a real bike, a real heart rate monitor, a real iPad or t
 
 ## Making a release
 
-`npm run pack` puts the whole app in one file, `dist/velohaze.html`. Attach it to a new release on GitHub under that exact name, because the README links to it.
+`npm run pack` puts the whole app in one file, `dist/velohaze.html`. Try it with a real bike before attaching it to a release: Bluetooth from that file hasn't been tested yet.

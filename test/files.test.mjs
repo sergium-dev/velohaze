@@ -53,7 +53,8 @@ test('FIT', () => {
   const unknown = { ...R, samples: R.samples.map((x) => x.map((y, i) => (i === 5 ? null : y))) };
   assert.equal(readFit(toFit(unknown)).find((x) => x.num === 20)[10], 255, 'unknown knob level');
 });
-const lint = (s) => execFileSync('xmllint', ['--noout', '-'], { input: s });
+// xmllint comes with macOS but not with Windows; GitHub installs it, so there the check always runs.
+const lint = (s) => { try { execFileSync('xmllint', ['--noout', '-'], { input: s }); } catch (e) { if (e.code !== 'ENOENT' || process.env.CI) throw e; } };
 test('GPX', () => {
   const g = toGpx({ ...R, name: 'A & <B>' }); lint(g); assert.equal(g.match(/<trkseg>/g).length, 2); assert.equal(g.match(/<trkpt/g).length, R.samples.length); assert.match(g, /A &#38; &#60;B&#62;/);
   const p = [...g.matchAll(/lat="([^"]+)" lon="([^"]+)"/g)].map((x) => [x[1], x[2]].map((d) => d * Math.PI / 180)); let d = 0;

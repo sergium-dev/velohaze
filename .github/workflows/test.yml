@@ -8,5 +8,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: sudo apt-get update -q && sudo apt-get install -yq libxml2-utils
       - run: npm test
       - run: npm run pack

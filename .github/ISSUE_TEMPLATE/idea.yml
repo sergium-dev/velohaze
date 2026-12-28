@@ -1,8 +1,11 @@
 name: An idea
 description: Something that would make rides better
-labels: [idea]
+labels:
+- idea
 body:
-  - type: textarea
-    id: idea
-    attributes: { label: What would you like, and when would you use it? }
-    validations: { required: true }
+- type: textarea
+  id: idea
+  attributes:
+    label: What would you like, and when would you use it?
+  validations:
+    required: true

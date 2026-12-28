@@ -1,37 +1,56 @@
 name: Does it work with your bike?
 description: Tell us about your bike or trainer, whether it works or not
-title: "Bike: "
-labels: [bike]
+title: 'Bike: '
+labels:
+- bike
 body:
-  - type: input
-    id: bike
-    attributes: { label: Make and model of your bike or trainer }
-    validations: { required: true }
-  - type: dropdown
-    id: result
-    attributes:
-      label: How did it go?
-      options: [It works, It connects but something is wrong, It's in the list but won't connect, It isn't in the list]
-    validations: { required: true }
-  - type: dropdown
-    id: resistance
-    attributes:
-      label: How do you change the resistance?
-      options: [A knob with numbers, A knob without numbers, Buttons or a lever, Gears on my own bike, Something else]
-    validations: { required: true }
-  - type: checkboxes
-    id: shows
-    attributes:
-      label: What does Velohaze show while you pedal?
-      options:
-        - label: Power (W)
-        - label: Pedalling speed (rpm)
-        - label: The right resistance level
-        - label: Heart rate (bpm)
-  - type: input
-    id: device
-    attributes: { label: Computer and browser, placeholder: "MacBook Air, Chrome 143" }
-    validations: { required: true }
-  - type: textarea
-    id: more
-    attributes: { label: Anything else?, description: What you expected, what happened, and any message on the screen. }
+- type: input
+  id: bike
+  attributes:
+    label: Make and model of your bike or trainer
+  validations:
+    required: true
+- type: dropdown
+  id: result
+  attributes:
+    label: How did it go?
+    options:
+    - It works
+    - It connects but something is wrong
+    - It's in the list but won't connect
+    - It isn't in the list
+  validations:
+    required: true
+- type: dropdown
+  id: resistance
+  attributes:
+    label: How do you change the resistance?
+    options:
+    - A knob with numbers
+    - A knob without numbers
+    - Buttons or a lever
+    - Gears on my own bike
+    - Something else
+  validations:
+    required: true
+- type: checkboxes
+  id: shows
+  attributes:
+    label: What does Velohaze show while you pedal?
+    options:
+    - label: Power (W)
+    - label: Pedalling speed (rpm)
+    - label: The right resistance level
+    - label: Heart rate (bpm)
+- type: input
+  id: device
+  attributes:
+    label: Computer and browser
+    placeholder: MacBook Air, Chrome 143
+  validations:
+    required: true
+- type: textarea
+  id: more
+  attributes:
+    label: Anything else?
+    description: What you expected, what happened, and any message on the screen.

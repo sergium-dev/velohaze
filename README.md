@@ -1,6 +1,6 @@
 # Velohaze (prototype)
 
-Indoor rides through a misty, low-res world. Turn your bike's resistance knob to match the land and the haze lifts.
+Indoor rides through a misty, low-res world. Turn your resistance knob, or shift gears, to match the land and the haze lifts.
 
 ## Run it
 
@@ -9,21 +9,47 @@ npm start
 ```
 
 You need [Node](https://nodejs.org) 20 or newer, and nothing else. Open http://localhost:8421 in Chrome or Edge (they can connect to Bluetooth bikes). Other browsers can ride with the simulated bike.
-Without a bike: up and down arrows turn the knob, left and right change how fast you pedal, Esc pauses.
+
+1. **Connect your bike**, and a heart rate monitor if you have one. Pedal and you see your numbers. No bike? You can try it without one.
+2. **Choose your ride**: a road and, if you like, a workout. What you rode last is already chosen.
+3. **Start riding.** The bike and monitor stay connected for the next ride.
+
+Without a bike: up and down arrows change the resistance, left and right change how fast you pedal, Esc pauses.
 While you ride, the screen shows only your speed, power, pedalling speed, distance, time and knob. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. V switches between riding behind the rider and through their eyes, M mutes, and P or the space bar pauses.
 
 ## Ways to ride
 
+The **Road** menu has:
+
 - **Free ride:** a road without an end, new every time. Stop whenever you like.
 - **Set your distance:** type in the kilometres (up to 500) and the metres of climbing (up to 80 per km), and a road is made to match. **Show me another road** gives a different one with the same numbers.
-- **Routes:** three ready-made stages of 5, 40 and 300 km, and your own GPX files.
-- **Workouts:** targets for power and pedalling speed, on any road.
+- **Stages:** three ready-made ones of 5, 40 and 300 km.
+- **Your GPX routes:** files you add with **Add a GPX route**, or drop on the page.
 
-Whichever you pick, the **Ready to ride** screen comes next. Change the road, add a workout or connect a heart rate monitor there. Your knob levels, weight, FTP, highest heart rate and sound are under **Settings**.
+The **Workout** menu adds targets for power and pedalling speed, on any road.
+
+## Which trainers work
+
+Pick yours under **Settings**. It changes what the game asks for and how it says it.
+
+| Your trainer | What you do | How Velohaze knows |
+|---|---|---|
+| Bike with a numbered knob | Turn to the level it names | The bike's own level, or − and + on the screen |
+| Bike with buttons or a lever | Go to the level it names | The same |
+| Bike with no numbers | More or less resistance | It feels how hard you push, from power and pedalling speed |
+| My own bike on a trainer | Shift gears | The same |
+| Smart trainer | Shift gears | The same. Velohaze never changes the trainer's resistance |
+
+- With levels, enter the highest one, a comfortable one on the flat and a hard one for climbs. A bike that sends its own range fills in the highest level itself.
+- Without numbers, choose how hard the hills feel: gentle, medium or hard.
+- It reads the Bluetooth signals for fitness machines, power meters, and speed and cadence sensors. ANT+ doesn't work in browsers.
+- A bike that sends no power gets a guess, from its level and your pedalling speed, or from the back wheel's speed. Guesses are marked, and never count as a record or towards your FTP.
+
+Only a Basic-Fit bike with a numbered knob has been ridden for real. The others are tested with made-up signals.
 
 ## Heart rate and training numbers
 
-All optional. On the Ready to ride or pause screen, choose **Connect** next to **Heart rate** to pair a Bluetooth chest strap, armband or watch. The monitor stays connected between rides and reconnects by itself. If your bike sends a heart rate, that is used while the monitor is silent. After 12 seconds without a reading, nothing is shown or recorded.
+All optional. On the first screen or the pause screen, choose **Connect** next to **Heart rate** to pair a Bluetooth chest strap, armband or watch. The monitor stays connected between rides and reconnects by itself. If your bike sends a heart rate, that is used while the monitor is silent. After 12 seconds without a reading, nothing is shown or recorded.
 
 Any device that sends the standard Bluetooth heart rate works. **Using a watch?** in the app has the steps for each make:
 
@@ -60,11 +86,12 @@ It isn't in the menu. Open http://localhost:8421/?test to start in one straight 
 
 Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage, or `&ride=free&seed=5` for the same free ride each time.
 
-**No bike? Try it without one** on the Ready to ride screen is an ordinary ride on a simulated bike: it is saved like any other.
+**No bike? Try it without one** on the first screen is an ordinary ride on a simulated bike: it is saved like any other.
 
 ## How it works
 
-- `src/world.js`: route, speed physics and knob rules
+- `src/world.js`: route, speed physics and what the land asks for
+- `src/trainer.js`: the kinds of trainer, their words, and feeling the effort when there is no number
 - `src/gpx.js`: turns a GPX file into a route
 - `src/trip.js`: makes a road with the distance and climbing you ask for
 - `src/workout.js`: guided workouts: the ready-made ones, targets, timing and knob advice
@@ -85,7 +112,7 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage,
 
 ## Guided workouts
 
-Pick one under **Workouts**. It runs on the endless road unless you choose another, and while it runs, the workout decides what your knob should do instead of the land. The haze lifts while you are on target.
+Pick one from the **Workout** menu. While it runs, the workout decides how much resistance you need, instead of the land. The haze lifts while you are on target.
 
 On screen: the step and its countdown, your power and pedalling speed against the target, and what to do about it, such as "Turn up to 7 (+3), pedal slower". Short beeps count down the last three seconds. The strip at the bottom shows the whole workout. The next step is announced shortly before it starts. On the pause screen you can make the workout easier or harder, or skip a step. On a keyboard, E and H make it easier or harder by 5%, and N skips a step.
 
@@ -97,7 +124,7 @@ Targets are a share of your FTP. Until you set it under **Settings**, 150 W is a
 
 ## Your own routes
 
-Choose **Add a GPX route** under **Routes**, or drop the file on the page. Both recorded rides and planned routes work.
+Choose **Add a GPX route** next to **Road**, or drop the file on the page. Both recorded rides and planned routes work.
 
 - Distance and hills follow the file. Heights are smoothed, because recorded ones jump about.
 - Bends are softened and never double back: the land is built as a strip along the road, so real hairpins and loops would fold it over itself.
@@ -110,7 +137,7 @@ Rides stay in the browser you rode in. Clearing its site data deletes them, so d
 
 **History** in the menu shows them all, for the last 4 weeks, 3 months, year or all time:
 
-- **Totals**, compared with the same length of time before: distance, riding time, climbing, calories, training stress, how well the knob matched, and weeks in a row.
+- **Totals**, compared with the same length of time before: distance, riding time, climbing, calories, training stress, how well you matched the land, and weeks in a row.
 - **Distance per week**, or riding time, climbing, calories or training stress, and a line for each ride's power, speed, heart rate or watts per heartbeat.
 - **Fitness, fatigue and form**: averages of training stress over 42 and 7 days, and the difference between them. This needs your FTP. The page suggests one from your best 20 minutes.
 - **Bests**: the most power held for 5 seconds up to an hour, and your longest, hilliest and fastest rides.
@@ -118,7 +145,7 @@ Rides stay in the browser you rode in. Clearing its site data deletes them, so d
 
 Rides on the simulated bike are left out of the numbers once you have a real one, unless you tick the box.
 
-Your place on each route is kept too, apart from free rides. Choose **Continue** in the menu to carry on from it. Each ride is its own activity, and deleting one doesn't move your place.
+Your place on each route is kept too, apart from free rides. Choose that route again and it continues from there, unless you pick **Start again from 0 km**. Each ride is its own activity, and deleting one doesn't move your place.
 
 - **FIT**: Garmin and most training apps. Marked as indoor cycling, with no location.
 - **TCX**: older training apps. No location.

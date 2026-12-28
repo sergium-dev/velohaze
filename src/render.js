@@ -102,7 +102,7 @@ void main(){vec3 c=texture(uT,v).rgb;ivec2 p=ivec2(gl_FragCoord.xy)&3;float d=(B
 };
 const num = (x) => (Array.isArray(x) ? `vec3(${x.map((y) => y.toFixed(4))})` : x.toFixed(4));
 const HEAD = `#version 300 es\nprecision highp float;\n${Object.entries({ ...STYLE, ACROSS: SHADE[1], ALONG: SHADE[2] }).map(([k, x]) => `#define ${k} ${num(x)}`).join('\n')}\n`;
-const FONT = { 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 2: [7, 1, 7, 4, 7], 3: [7, 1, 7, 1, 7], 4: [5, 5, 7, 1, 1], 5: [7, 4, 7, 1, 7], 6: [7, 4, 7, 5, 7], 7: [7, 1, 1, 1, 1], 8: [7, 5, 7, 5, 7], 9: [7, 5, 7, 1, 7] };
+const FONT = { 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 2: [7, 1, 7, 4, 7], 3: [7, 1, 7, 1, 7], 4: [5, 5, 7, 1, 1], 5: [7, 4, 7, 1, 7], 6: [7, 4, 7, 5, 7], 7: [7, 1, 1, 1, 1], 8: [7, 5, 7, 5, 7], 9: [7, 5, 7, 1, 7], '+': [0, 2, 7, 2, 0], '-': [0, 0, 7, 0, 0] };
 
 function bakes() { // noise that repeats every 64 steps, and the outlines of four mountain ridges all the way round
   const q = rng(77), cell = Array.from({ length: 4096 }, () => q()), at = (x, y) => cell[(y & 63) * 64 + (x & 63)], n = new Uint8Array(256 * 256);
@@ -248,12 +248,12 @@ export function createRenderer(canvas) {
     // a soft contact shadow
     for (const x of [-.46, .56]) bar(p(x - .16, .012, 0), p(x + .16, .012, 0), .09, .01, [.14, .13, .18], 0);
   }
-  function drawLanterns(st, dark) { // a gate at every knob change, with the level it asks for
+  function drawLanterns(st, dark) { // a gate at every knob change, with the level it asks for, or plus or minus (st.signs) where there are no levels
     for (let i = Math.max(1, st.cueI - 1); i < st.cues.length; i++) { const c = st.cues[i]; if (c.s > st.s + 420 || c.s > R.length) break; if (c.s < st.s - 25) continue;
-      roadAt(R, c.s, B); const rx = Math.cos(B.heading), rz = Math.sin(B.heading), p = (x, y) => [B.x + rx * x - cam.x, B.y + y - cam.y, B.z + rz * x - cam.z], up = c.level > (st.level ?? st.cues[i - 1].level), col = up ? [1, .66, .26] : [.55, .86, .80], wood = [.30, .22, .20];
+      roadAt(R, c.s, B); const rx = Math.cos(B.heading), rz = Math.sin(B.heading), p = (x, y) => [B.x + rx * x - cam.x, B.y + y - cam.y, B.z + rz * x - cam.z], before = st.cues[i - 1].level, up = c.level > (st.signs ? before : st.level ?? before), col = up ? [1, .66, .26] : [.55, .86, .80], wood = [.30, .22, .20];
       for (const x of [-3.9, 3.9]) { bar(p(x, -.4), p(x, 4.3), .16, .16, wood); const sw = Math.sin(st.time * 1.4 + x) * .06; bar(p(x * .86 + sw, 2.95), p(x * .86 + sw, 3.4), .30, .30, col, 1); bar(p(x * .86 + sw, 3.4), p(x * .86, 3.95), .03, .03, wood); glow(p(x * .86 + sw, 3.17), 3.6 + 2 * dark, col, .55 + .25 * dark); }
       bar(p(-4.3, 4.0), p(4.3, 4.0), .18, .16, wood);
-      const str = String(c.level), px = .26, half = str.length * .52 + .35; bar(p(-half, 5.05), p(half, 5.05), .08, 1.85, [.24, .18, .18]); /* the board */ [...str].forEach((ch, k) => FONT[ch].forEach((row, y) => { for (let x = 0; x < 3; x++) if (row >> (2 - x) & 1) { const X = (x - 1 + (k - (str.length - 1) / 2) * 4) * px, Y = 4.35 + (4 - y) * px; bar(p(X - px * .45, Y), p(X + px * .45, Y), .1, px * .9, col, 1); } })); }
+      const str = st.signs ? (up ? '+' : '-') : String(c.level), px = .26, half = str.length * .52 + .35; bar(p(-half, 5.05), p(half, 5.05), .08, 1.85, [.24, .18, .18]); /* the board */ [...str].forEach((ch, k) => FONT[ch].forEach((row, y) => { for (let x = 0; x < 3; x++) if (row >> (2 - x) & 1) { const X = (x - 1 + (k - (str.length - 1) / 2) * 4) * px, Y = 4.35 + (4 - y) * px; bar(p(X - px * .45, Y), p(X + px * .45, Y), .1, px * .9, col, 1); } })); }
     // finish arch
     if (Math.abs(R.length - st.s) < 500) { roadAt(R, R.length, B); const rx = Math.cos(B.heading), rz = Math.sin(B.heading), p = (x, y) => [B.x + rx * x - cam.x, B.y + y - cam.y, B.z + rz * x - cam.z]; for (const x of [-4, 4]) bar(p(x, -.4), p(x, 5.5), .3, .3, [.94, .9, .8]); for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) bar(p(-4 + i * .5, 5.25 + j * .5), p(-3.5 + i * .5, 5.25 + j * .5), .1, .5, (i + j) % 2 ? [.94, .9, .8] : [.15, .14, .2], .4); }
   }

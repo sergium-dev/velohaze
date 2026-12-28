@@ -71,12 +71,16 @@ export function roadAt(R, s, out = {}) {
   return out;
 }
 
+// Some bikes count to 32 or 100. There, changes come in bigger steps, and close is good enough.
+export const notch = (max) => (max > 16 ? Math.round(max / 11) : 1);
+export function offBy(level, target, max = 11) { if (level === null || level === undefined) return 9; const d = Math.abs(level - target) - (max > 16 ? Math.floor(max / 22) : 0); return d <= 0 ? 0 : Math.ceil(d / notch(max)); } // 0 = it fits
 // Which knob level a stretch asks for. flat = comfortable level, climb = hard but doable level.
+// low = what a descent asks for.
 export function targetFor(seg, prefs) {
-  const { flat, climb, max } = prefs, g = seg.grade;
-  let t = g >= 0 ? mix(flat, climb, clamp(g / 7, 0, 1)) : mix(flat, 1, clamp(-g / 4, 0, 1));
-  if (seg.surface === 'gravel') t += 1;
-  return clamp(Math.round(t), 1, max);
+  const { flat, climb, max, low = 1 } = prefs, g = seg.grade, n = notch(max);
+  let t = g >= 0 ? mix(flat, climb, clamp(g / 7, 0, 1)) : mix(flat, low, clamp(-g / 4, 0, 1));
+  if (seg.surface === 'gravel') t += n;
+  return clamp(flat + Math.round((t - flat) / n) * n, low, max);
 }
 // Join neighbours that ask for the same level, so a lantern always means "turn the knob".
 export function makeCues(route, prefs) {
@@ -105,9 +109,9 @@ export function stepSpeed(v, power, grade, mass, dt, surface = 'road') {
 export const GRACE = 9; // seconds to answer a change before the haze closes in
 export const newFlow = () => ({ flow: 0.15, clear: 0, since: 99, cue: 0 });
 // The haze: clears while the knob fits the land, closes in when it doesn't. There are a few seconds of grace after each change.
-export function stepFlow(f, { level, target, cue, speed, pedalling }, ds, dt) {
+export function stepFlow(f, { level, target, max, cue, speed, pedalling }, ds, dt) {
   if (cue !== f.cue) { f.cue = cue; f.since = 0; } else f.since += dt;
-  const off = level === null || level === undefined ? 9 : Math.abs(level - target), moving = speed > 0.8 && (pedalling || speed > 5);
+  const off = offBy(level, target, max), moving = speed > 0.8 && (pedalling || speed > 5);
   let rate = 0;
   if (!moving) rate = -1 / 60;
   else if (off === 0) rate = 1 / 28;
@@ -119,3 +123,4 @@ export function stepFlow(f, { level, target, cue, speed, pedalling }, ds, dt) {
 // Pedal torque per knob level. Levels 1, 2 and 6 come from a real Basic-Fit bike; the rest are guesses to fill the gaps.
 export const TORQUE = [0.7, 1.5, 2.8, 5.5, 10, 15.5, 21.5, 27, 33, 40, 47, 55];
 export const simPower = (level, cadence) => Math.round(TORQUE[clamp(Math.round(level), 0, 11)] * cadence * 2 * Math.PI / 60);
+export const torqueAt = (level, max = 11) => { const x = clamp(max > 16 ? level / max * 11 : level, 0, 11), i = Math.min(10, Math.floor(x)); return mix(TORQUE[i], TORQUE[i + 1], x - i); }; // between levels, and for bikes that count further

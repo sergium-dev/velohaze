@@ -49,7 +49,7 @@ export function condition(rides, ftp, now) {
 // The best of everything, each with the ride it came from
 export function records(rides) {
   const top = (get) => { let best = null; for (const r of rides) { const value = get(r); if (value > 0 && (!best || value > best.value)) best = { value, ride: r }; } return best; };
-  return { power: EFFORTS.map((_, k) => top((r) => r.bests?.power[k])), distance: top((r) => r.totals.distance), time: top((r) => r.totals.time), up: top((r) => r.totals.up), speed: top((r) => r.bests?.speed) };
+  return { power: EFFORTS.map((_, k) => top((r) => (r.totals.guessed ? null : r.bests?.power[k]))) /* a guess is no record */, distance: top((r) => r.totals.distance), time: top((r) => r.totals.time), up: top((r) => r.totals.up), speed: top((r) => r.bests?.speed) };
 }
 export function guessFtp(rides, now) { const best = records(within(rides, day(now, -90), day(now, 1))).power[3]; return best && Math.round(best.value * 0.95); } // 95% of the best 20 minutes
 export function zoneTime(rides, key) { let all = null; for (const r of rides) { const z = r.totals[key]; if (z) all = (all || z.map(() => 0)).map((x, i) => x + z[i]); } return all; } // seconds in each zone

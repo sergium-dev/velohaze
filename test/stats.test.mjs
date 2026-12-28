@@ -23,6 +23,6 @@ test('fitness, fatigue and form', () => {
 });
 test('records name their ride, and rides without bests don\'t break them', () => {
   const bests = (p, speed = 10) => ({ bests: { v: 1, power: [p + 200, p + 100, p + 50, p, null], speed } }), a = ride(1, { distance: 40000 }, bests(200)), b = ride(2, { up: 900 }, bests(180, 22)), r = records([a, b, ride(3)]); assert.deepEqual([r.power[3].ride, r.distance.ride, r.up.ride, r.speed.ride, r.power[4]], [a, a, b, b, null]);
-  assert.equal(guessFtp([a, b], NOW), 190); assert.equal(guessFtp([ride(200, {}, bests(400)), b], NOW), 171, 'only the last three months'); assert.equal(guessFtp([ride(1)], NOW), null); assert.equal(records([]).distance, null);
+  assert.equal(guessFtp([ride(1, { guessed: true }, bests(400)), b], NOW), 171, 'guessed power is no record'); assert.equal(guessFtp([a, b], NOW), 190); assert.equal(guessFtp([ride(200, {}, bests(400)), b], NOW), 171, 'only the last three months'); assert.equal(guessFtp([ride(1)], NOW), null); assert.equal(records([]).distance, null);
 });
 test('time in zones adds up over rides that have it', () => { assert.deepEqual(zoneTime([ride(1, { powerZones: [1, 2, 3] }), ride(2), ride(3, { powerZones: [1, 0, 1] })], 'powerZones'), [2, 2, 4]); assert.equal(zoneTime([ride(1)], 'heartZones'), null); });

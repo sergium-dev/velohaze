@@ -2,17 +2,18 @@
 // A workout: { id, name, about, steps } and each step has either `secs`, or `s` and `end` (metres along the route, for workouts written into a GPX file).
 // A step's power: { from, to, give, unit } where unit 'ftp' means a share of your FTP and 'w' means watts; `give` is how far off still counts. null = no power target.
 // Its cad: [lowest, highest] rpm or null. tips: [[seconds in, text], ...]
-import { TORQUE, clamp, mix } from './world.js';
+import { clamp, mix, offBy, torqueAt } from './world.js';
+import { TRAINERS } from './trainer.js';
 import { powerZone } from './metrics.js';
 export const NO_FTP = 150; // watts to work from until the rider has set an FTP
 const GIVE = 0.07, SETTLE = 8, SHOW = 12; // share of FTP either side; seconds at the start of a step that aren't scored; seconds a tip stays up
 export const step = (secs, power, cad = null, name = '', tip = '') => { const [from, to] = Array.isArray(power) ? power : [power, power]; return { secs, power: power === null ? null : { from, to, unit: 'ftp' }, cad, name, tips: tip ? [[0, tip]] : [] }; };
 const repeat = (n, ...parts) => Array.from({ length: n }, (_, i) => parts.map((p) => ({ ...p, name: p.name.replace('#', `${i + 1} of ${n}`) }))).flat();
-const easy = (secs, name = 'Easy') => step(secs, 0.5, [75, 100], name, 'Turn the knob down and spin your legs loose.');
+const easy = (secs, name = 'Easy') => step(secs, 0.5, [75, 100], name, 'Take it easy and spin your legs loose.');
 const SLOW = [50, 60], FAST = [100, 115];
 export const BUILT_IN = [
-  { id: 'high-gear', name: 'High gear strength', about: 'Slow, heavy pedalling at 50 to 60 rpm, like a steep climb in a big gear. Builds leg strength.', steps: [step(480, [0.45, 0.7], null, 'Warm-up', 'Start gently. The power rises bit by bit.'), ...repeat(5, step(240, 0.8, SLOW, 'High gear #', 'Knob up, legs slow. Stay seated and push smoothly all the way round.'), easy(180)), step(300, [0.6, 0.4], null, 'Cool-down')] },
-  { id: 'fast-legs', name: 'Fast legs', about: 'Quick, light pedalling above 100 rpm. Makes your pedalling smoother.', steps: [step(480, [0.45, 0.65], null, 'Warm-up'), ...repeat(8, step(60, 0.65, FAST, 'Fast legs #', 'Knob down, legs quick. Keep your hips still.'), easy(120)), step(300, [0.55, 0.4], null, 'Cool-down')] },
+  { id: 'high-gear', name: 'High gear strength', about: 'Slow, heavy pedalling at 50 to 60 rpm, like a steep climb in a big gear. Builds leg strength.', steps: [step(480, [0.45, 0.7], null, 'Warm-up', 'Start gently. The power rises bit by bit.'), ...repeat(5, step(240, 0.8, SLOW, 'High gear #', 'Heavy pedals, slow legs. Stay seated and push smoothly all the way round.'), easy(180)), step(300, [0.6, 0.4], null, 'Cool-down')] },
+  { id: 'fast-legs', name: 'Fast legs', about: 'Quick, light pedalling above 100 rpm. Makes your pedalling smoother.', steps: [step(480, [0.45, 0.65], null, 'Warm-up'), ...repeat(8, step(60, 0.65, FAST, 'Fast legs #', 'Light pedals, quick legs. Keep your hips still.'), easy(120)), step(300, [0.55, 0.4], null, 'Cool-down')] },
   { id: 'sweet-spot', name: 'Sweet spot', about: 'Three steady 10-minute efforts, just under your limit. A lot of fitness for the time.', steps: [step(600, [0.45, 0.75], null, 'Warm-up'), ...repeat(3, step(600, 0.9, [80, 95], 'Sweet spot #', 'Hard but steady. You could say a few words, not a sentence.'), easy(300)), step(300, [0.55, 0.4], null, 'Cool-down')] },
   { id: 'hard-fives', name: 'Hard 3-minute efforts', about: 'Five efforts well above your limit. Short and tough, for a bigger engine.', steps: [step(600, [0.45, 0.75], null, 'Warm-up'), ...repeat(5, step(180, 1.12, [85, 105], 'Hard #', 'Start controlled. The last minute should be a fight.'), easy(180)), step(360, [0.55, 0.4], null, 'Cool-down')] },
   { id: 'short-sharp', name: '30 seconds on, 30 off', about: 'Two sets of ten short, sharp efforts.', steps: [step(600, [0.45, 0.75], null, 'Warm-up'), ...repeat(10, step(30, 1.2, null, 'On #'), step(30, 0.5, null, 'Off #')), easy(300), ...repeat(10, step(30, 1.2, null, 'On #'), step(30, 0.5, null, 'Off #')), step(360, [0.55, 0.4], null, 'Cool-down')] },
@@ -30,8 +31,7 @@ export function stepName(st, ftp) { if (st.name) return st.name; const slow = st
 export const lengthOf = (w) => w.steps.reduce((a, s) => a + (s.secs || 0), 0); // seconds; 0 for workouts laid out along a route
 export const placed = (w) => w.steps[0]?.s !== undefined;
 
-// Knob levels. TORQUE is what a Basic-Fit bike asks of the legs at each level; `k` corrects it for this bike.
-const torqueAt = (level, max) => { const x = clamp(max > 16 ? level / max * 11 : level, 0, 11), i = Math.min(10, Math.floor(x)); return mix(TORQUE[i], TORQUE[i + 1], x - i); };
+// Knob levels. torqueAt is what a Basic-Fit bike asks of the legs at each level; `k` corrects it for this bike.
 export function levelFor(watts, rpm, k, max) { const want = watts / (rpm * 2 * Math.PI / 60) / k; let best = 1, off = Infinity; for (let l = 1; l <= max; l++) { const d = Math.abs(Math.log(torqueAt(l, max) / Math.max(want, 0.1))); if (d < off) { off = d; best = l; } } return best; }
 
 // Knob levels are far apart, so a target can fall between two of them. When the legs are fixed too, the closest level counts as on target.
@@ -70,13 +70,13 @@ export const spent = (r) => r.workout.steps.slice(0, r.i).reduce((a, s) => a + (
 const unknown = (r) => r.rpm < 5 && r.watts > 30; // some bikes don't send how fast you pedal
 const amount = (n) => (n > 0 ? '+' : '−') + Math.abs(n);
 // What to say: { power, legs } are 'ok', 'low', 'high' or null; turn is the level to go to or null; say is one short line
-export function advise(r, { level, cadence }) {
+export function advise(r, { level, cadence, trainer = TRAINERS.knob }) {
   const c = now(r); if (!c?.step) return { power: null, legs: null, turn: null, say: '' }; const { lo, hi, cad } = c.target, side = (x, a, b) => (x < a ? 'low' : x > b ? 'high' : 'ok');
   if (cadence < 5 && r.watts < 10) return { power: lo === null ? null : 'low', legs: cad ? 'low' : null, turn: null, say: r.began ? 'Pedal to keep the clock going' : 'Pedal to start the clock' };
   if (c.free) return { power: null, legs: null, turn: null, say: c.step.open ? 'Your own pace' : 'Ride as you like' };
-  const power = lo === null ? null : side(r.watts, lo - 1, hi + 1), legs = cad && !unknown(r) ? side(r.rpm, cad[0] - 2, cad[1] + 2) : null, off = (power && power !== 'ok') || (legs && legs !== 'ok'), turn = off && level && r.want && r.want !== level ? r.want : null, bits = [];
+  const power = lo === null ? null : side(r.watts, lo - 1, hi + 1), legs = cad && !unknown(r) ? side(r.rpm, cad[0] - 2, cad[1] + 2) : null, off = (power && power !== 'ok') || (legs && legs !== 'ok'), turn = off && level && r.want && offBy(level, r.want, r.max) ? r.want : null, bits = [];
   if (!off) return { power, legs, turn: null, say: 'On target' };
-  if (turn) bits.push(`turn ${turn > level ? 'up' : 'down'} to ${turn} (${amount(turn - level)})`); else if (power !== 'ok' && power !== null && !level) bits.push(`turn the knob ${power === 'low' ? 'up' : 'down'}`); else if (power !== 'ok' && power !== null && (!legs || legs === 'ok')) bits.push(cad ? `turn the knob ${power === 'low' ? 'up' : 'down'} a little` : `pedal a little ${power === 'low' ? 'faster' : 'slower'}`);
+  const say1 = (s) => s[0].toLowerCase() + s.slice(1); if (turn) bits.push(trainer.numbered ? `${say1(trainer.turn(turn > level, turn))} (${amount(turn - level)})` : trainer.nudge(turn > level, false)); else if (power !== 'ok' && power !== null && !level) bits.push(trainer.nudge(power === 'low', false)); else if (power !== 'ok' && power !== null && (!legs || legs === 'ok')) bits.push(cad ? trainer.nudge(power === 'low', true) : `pedal a little ${power === 'low' ? 'faster' : 'slower'}`);
   if (legs === 'low') bits.push('pedal faster'); else if (legs === 'high') bits.push('pedal slower');
   const say = bits.join(', '); return { power, legs, turn, say: say[0].toUpperCase() + say.slice(1) };
 }

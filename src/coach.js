@@ -24,9 +24,9 @@ function gauge(box, a, b, mid, mine, side, unit) { // the band stays in the midd
   const at = (x) => Math.max(1, Math.min(99, 50 + (x - mid) / Math.max(mid, 1) * 100)), [aimAt, me, bar] = box.children, [band, mark] = bar.children; put(aimAt, `${a === b ? Math.round(mid) : `${a}–${b}`} ${unit}`); put(me, `you ${Math.round(mine)}`); box.className = side === 'ok' ? 'ok' : 'off';
   return { band(lo, hi) { band.style.left = `${at(lo)}%`; band.style.right = `${100 - at(hi)}%`; mark.style.left = `${at(mine)}%`; } };
 }
-export function showGuide(r, { level, cadence, land, t }) { // returns what a screen reader should hear
+export function showGuide(r, { level, cadence, land, trainer, t }) { // returns what a screen reader should hear
   const c = now(r), box = $('guide'); if (!c) { box.className = 'over'; put($('gName'), 'Workout done'); put($('gLeft'), ''); put($('gTip'), ''); return 'Workout done'; }
-  const ad = advise(r, { level, cadence }), next = c.next && describe(c.next, r.ftp, r.scale), near = c.left !== null && c.left <= (c.unit === 's' ? 20 : 200), tip = near && next ? `Next: ${next[0]}, ${next[1]}, ${next[2]}` : tipAt(r); // what comes next is only news shortly before it does
+  const ad = advise(r, { level, cadence, trainer }), next = c.next && describe(c.next, r.ftp, r.scale), near = c.left !== null && c.left <= (c.unit === 's' ? 20 : 200), tip = near && next ? `Next: ${next[0]}, ${next[1]}, ${next[2]}` : tipAt(r); // what comes next is only news shortly before it does
   box.className = c.step && c.target.cad && c.target.cad[1] <= 70 ? 'slow' : '';
   put($('gName'), c.step ? stepName(c.step, r.ftp) : 'Open road'); put($('gLeft'), c.left === null ? '' : c.unit === 's' ? clock(c.left) : metres(c.left));
   const { lo, mid, hi, cad } = c.target || { lo: null, cad: null }; $('gPower').hidden = lo === null; $('gLegs').hidden = !cad; $('gauges').hidden = lo === null && !cad;

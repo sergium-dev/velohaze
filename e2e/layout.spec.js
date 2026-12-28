@@ -9,7 +9,7 @@ const clashes = (page) => page.evaluate(() => {
   const top = document.getElementById('top'), end = top.lastElementChild.getBoundingClientRect(); if (end.right > innerWidth || top.offsetHeight !== 44) bad.push('top bar does not fit'); cue.hidden = was; toast.textContent = ''; return bad;
 });
 const guided = async (page, test) => { // a workout, held on a step with every part of its panel showing
-  await page.goto(`/?workout=high-gear${test ? '&test' : '#ready'}`); if (!test) await page.locator('#simulate').click(); await noWorld(page); await page.evaluate(() => { const { run } = window.velohaze; run.workout = { ...run.workout, steps: run.workout.steps.map((s) => ({ ...s, tips: [[0, 'Knob up, legs slow. Stay seated and push smoothly all the way round.']] })) }; run.i = 1; run.t = 1; run.began = true; }); await expect(page.locator('#gTip')).toHaveText(/^Knob up/); await expect(page.locator('#gLegs')).toBeVisible();
+  await page.goto(`/?workout=high-gear${test ? '&test' : '#ride'}`); if (!test) await page.locator('#simulate').click(); await noWorld(page); await page.evaluate(() => { const { run } = window.velohaze; run.workout = { ...run.workout, steps: run.workout.steps.map((s) => ({ ...s, tips: [[0, 'Knob up, legs slow. Stay seated and push smoothly all the way round.']] })) }; run.i = 1; run.t = 1; run.began = true; }); await expect(page.locator('#gTip')).toHaveText(/^Knob up/); await expect(page.locator('#gLegs')).toBeVisible();
 };
 test('the workout panel never covers anything, at any window size', async ({ page }) => {
   await guided(page); const all = {};
@@ -26,7 +26,7 @@ test('the display never overlaps itself, at any window size, with test controls 
   expect(all).toEqual({});
 });
 test('an ordinary ride fits too', async ({ page }) => {
-  await page.goto('/#ready'); await page.locator('#simulate').click(); await noWorld(page); const all = {};
+  await page.goto('/#ride'); await page.locator('#simulate').click(); await noWorld(page); const all = {};
   for (const [width, height] of SIZES) { await page.setViewportSize({ width, height }); const bad = await clashes(page); if (bad.length) all[`${width}x${height}`] = bad; }
   
   expect(all).toEqual({});
@@ -36,15 +36,16 @@ test('pausing puts the ride display away, and going on brings it back', async ({
   await page.keyboard.press('ArrowUp'); expect((await state(page)).level).toBe(level); // the knob is out of reach while paused
   await page.getByRole('button', { name: 'Keep riding' }).click(); await expect(page.locator('#hud')).toBeVisible(); await expect(page.getByRole('button', { name: 'Pause' })).toBeFocused(); await page.keyboard.press('ArrowUp'); expect((await state(page)).level).toBe(level + 1);
   await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'End test ride' }).click(); await expect(page.getByRole('dialog', { name: 'Ride ended' })).toBeVisible(); await expect(page.locator('#hud')).toBeHidden();
-  await page.getByRole('button', { name: 'Back to menu' }).click(); await page.goto('/#ready'); await page.locator('#simulate').click(); await expect(page.locator('#hud')).toBeVisible(); await page.getByRole('button', { name: 'Knob +' }).click();
+  await page.getByRole('button', { name: 'Back to menu' }).click(); await page.goto('/#ride'); await page.locator('#simulate').click(); await expect(page.locator('#hud')).toBeVisible(); await page.getByRole('button', { name: 'Knob +' }).click();
 });
 test('every way to start a ride is in view without scrolling', async ({ page, browserName }) => {
-  await page.goto('/#ready');
-  for (const [width, height] of [[1280, 800], [1280, 700], [1024, 768], [390, 844]]) { await page.setViewportSize({ width, height }); for (const id of ['connect', 'connectAll', 'simulate', ...(browserName === 'webkit' ? ['msg'] : [])]) await expect(page.locator(`#${id}`), `${id} at ${width}x${height}`).toBeInViewport({ ratio: 1 }); }
+  await page.goto('/');
+  for (const [width, height] of [[1280, 800], [1280, 700], [1024, 768], [390, 844]]) { await page.setViewportSize({ width, height }); for (const id of ['connectBike', 'connectAll', 'noBike', ...(browserName === 'webkit' ? ['msg'] : [])]) await expect(page.locator(`#${id}`), `${id} at ${width}x${height}`).toBeInViewport({ ratio: 1 }); }
   if (browserName === 'webkit') await expect(page.locator('#msg')).toContainText('Chrome or Edge');
+  await page.click('#noBike'); for (const [width, height] of [[1280, 700], [390, 844], [375, 667]]) { await page.setViewportSize({ width, height }); await expect(page.locator('#start')).toBeInViewport({ ratio: 1 }); }
 });
 test('the rider stands clear of the menu, and in the middle once riding', async ({ page }) => {
-  await page.goto('/#ready'); const pan = () => page.evaluate(() => window.velohaze.st.pan * innerWidth / 2); await expect.poll(pan).toBeCloseTo(200, 0);
+  await page.goto('/#ride'); const pan = () => page.evaluate(() => window.velohaze.st.pan * innerWidth / 2); await expect.poll(pan).toBeCloseTo(200, 0);
   await page.locator('#simulate').click(); await expect.poll(pan).toBe(0); await page.setViewportSize({ width: 390, height: 844 }); await page.keyboard.press('Escape'); await page.waitForTimeout(300); expect(await pan()).toBe(0);
 });
 test('the numbers stay readable over a white sky, and dragging does not select them', async ({ page }) => {
@@ -62,7 +63,7 @@ test('the test controls fit at 1280 by 800, and the banner is centred once they 
   await page.setViewportSize({ width: 390, height: 844 }); await expect(page.locator('#labToggle span')).toBeHidden(); await page.locator('#labToggle').click(); await expect(page.locator('#labToggle span')).toBeHidden(); await expect(page.locator('#labToggle b')).toHaveText('Hide');
 });
 test('bikes with many levels keep the knob box small', async ({ page }) => {
-  await page.goto('/#ready'); await page.locator('#simulate').click();
+  await page.goto('/#ride'); await page.locator('#simulate').click();
   for (const max of [8, 11, 16, 24, 100]) { await page.evaluate((n) => { window.velohaze.bike.max = n; window.velohaze.bike.level = n / 2; }, max); await expect(page.locator('#cells')).toHaveAttribute('data-n', String(max)); await expect(page.locator('#cells i')).toHaveCount(max > 16 ? 2 : max);
     const [k, c] = await page.evaluate(() => ['knob', 'cells'].map((id) => document.getElementById(id)).map((e) => ({ w: e.offsetWidth, over: e.scrollWidth - e.clientWidth }))); expect(k.w).toBeLessThanOrEqual(320); expect(k.over).toBeLessThanOrEqual(0); expect(c.over).toBeLessThanOrEqual(5); }
   await expect.poll(() => page.locator('#cells i.on').evaluate((e) => e.style.width)).toBe('50%');

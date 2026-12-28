@@ -15,7 +15,7 @@ const TREND = {
   speed: ['Average speed', (r) => (r.totals.time ? r.totals.distance / r.totals.time * 3.6 : null), (v) => `${num(v, 1)} km/h`, 'Hilly rides are slower, so compare the same route.'],
   hr: ['Average heart rate', (r) => r.totals.avgHr || null, (v) => `${num(v)} bpm`, 'A lower heart rate for the same power is a good sign.'],
   ef: ['Watts per heartbeat', (r) => (r.totals.avgHr > 0 && r.totals.np ? r.totals.np / r.totals.avgHr : null), (v) => num(v, 2), 'When this climbs over a few weeks, your endurance is improving.'],
-  match: ['Knob matched', (r) => (r.totals.distance > 1 ? r.totals.matched / r.totals.distance * 100 : null), (v) => `${num(v)}%`, 'How much of the way your knob matched the land, or your workout.'] };
+  match: ['Matched the land', (r) => (r.totals.distance > 1 ? r.totals.matched / r.totals.distance * 100 : null), (v) => `${num(v)}%`, 'How much of the way you matched the land, or your workout.'] };
 const POWERS = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO₂ max', 'Anaerobic', 'Sprint'], HEARTS = ['Very easy', 'Easy', 'Steady', 'Hard', 'Very hard'], EFFORT = ['5 seconds', '1 minute', '5 minutes', '20 minutes', '1 hour'];
 const some = (n, most) => { const step = Math.ceil(n / most); return Array.from({ length: Math.ceil(n / step) }, (_, i) => i * step); }; // evenly spread places for labels
 const wide = (box) => (box.clientWidth > 460 ? 6 : 4);
@@ -30,7 +30,7 @@ export function createHistory({ body, setFtp, openSettings, stats, steps, files,
 
   function tiles() {
     const { now: a, was: b } = view, pct = (x) => Math.round((x ?? 0) * 100), rows = [['Distance', kms(a.distance), b && [a.distance - b.distance, kms]], ['Riding time', hours(a.time), b && [a.time - b.time, hours]], ['Climbed', `${num(a.up)} m`, b && [a.up - b.up, (x) => `${num(x)} m`]], ['Rides', num(a.rides), b && [a.rides - b.rides, num]],
-      ['Calories', `${num(a.kcal)} kcal`, b && [a.kcal - b.kcal, (x) => num(x)]], ['Training stress', a.tss === null ? '' : num(a.tss), b?.tss != null && [a.tss - b.tss, (x) => num(x)]], ['Knob matched', a.match === null ? '' : `${pct(a.match)}%`, b?.match != null && [pct(a.match) - pct(b.match), (x) => `${x} points`]], ['Weeks in a row', num(streak(included(), now))]];
+      ['Calories', `${num(a.kcal)} kcal`, b && [a.kcal - b.kcal, (x) => num(x)]], ['Training stress', a.tss === null ? '' : num(a.tss), b?.tss != null && [a.tss - b.tss, (x) => num(x)]], ['Matched the land', a.match === null ? '' : `${pct(a.match)}%`, b?.match != null && [pct(a.match) - pct(b.match), (x) => `${x} points`]], ['Weeks in a row', num(streak(included(), now))]];
     $('tiles').replaceChildren(...rows.filter((r) => r[1] !== '').map(([k, v, d]) => { const t = el('div'); t.append(el('dt', '', k), el('dd', '', v)); if (d) { const [x, f] = d, text = f(Math.abs(x)); t.append(el('dd', 'change', text === f(0) ? 'no change' : `${text} ${x > 0 ? 'more' : 'less'}`)); } return t; }));
     $('versus').hidden = !b; $('versus').textContent = b ? `Compared with the ${{ month: '4 weeks', quarter: '3 months', year: 'year' }[range]} before.` : '';
   }

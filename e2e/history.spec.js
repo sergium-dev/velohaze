@@ -11,7 +11,7 @@ const tile = (page, name) => page.locator('#tiles > div').filter({ hasText: name
 
 test('the history page adds up, compares and filters', async ({ page }) => {
   await page.goto('/'); await add(page, [[1, 30, 200], [2, 30, 150], [40, 30, 100], [1, 30, 400, true]]); await page.getByRole('button', { name: 'History' }).click();
-  await expect(page.getByRole('heading', { name: 'Ride history' })).toBeFocused(); await expect(tile(page, 'Rides')).toContainText('3'); await expect(tile(page, 'Distance')).toContainText('43.2 km'); await expect(tile(page, 'Knob matched')).toContainText('50%'); await expect(page.locator('#volumeChart .cols i')).toHaveCount(13);
+  await expect(page.getByRole('heading', { name: 'Ride history' })).toBeFocused(); await expect(tile(page, 'Rides')).toContainText('3'); await expect(tile(page, 'Distance')).toContainText('43.2 km'); await expect(tile(page, 'Matched the land')).toContainText('50%'); await expect(page.locator('#volumeChart .cols i')).toHaveCount(13);
   await page.getByRole('radio', { name: '4 weeks' }).check(); await expect(tile(page, 'Rides')).toContainText('1 more'); await expect(tile(page, 'Distance')).toContainText('28.8 km'); await expect(page.locator('#versus')).toHaveText('Compared with the 4 weeks before.'); await expect(page.locator('#rideList details')).toHaveCount(2);
   await expect(page.locator('#bests')).toContainText('200 W'); await expect(page.locator('#bests')).not.toContainText('400 W'); await page.getByLabel('Count 1 ride on the simulated bike').check(); await expect(page.locator('#bests')).toContainText('400 W'); await expect(tile(page, 'Rides')).toContainText('3');
   await page.getByLabel('What the bars show').selectOption('Climbing'); await expect(page.locator('#volumeTitle')).toHaveText('Climbing per day'); await expect(page.locator('#powerZonesBars')).toContainText('Threshold'); await expect(page.locator('#heartZonesBars')).toContainText('1 h 30, 100%');
@@ -39,5 +39,5 @@ test('old rides without extras are shown, and nothing sticks out on any screen',
 test('missing numbers lead to Settings, and Back leads to the history again', async ({ page }) => {
   await page.goto('/'); await add(page, [[1, 10, 200]], null); await page.click('#toHistory'); await expect(page.locator('#history')).not.toContainText('Your zones'); const open = page.locator('#shapeSettings'); await expect(open).toBeVisible(); await open.click();
   await expect(page.locator('#ftp')).toBeFocused(); await expect(page.locator('#history')).toBeHidden(); await page.locator('#settings .back').click(); await expect(page.locator('#histTitle')).toBeVisible();
-  await page.getByRole('button', { name: 'Back to menu' }).click(); await expect(page.locator('#home')).toBeVisible(); await expect(page.locator('#toHistory')).toBeFocused();
+  await page.getByRole('button', { name: 'Back to menu' }).click(); await expect(page.locator('#connect')).toBeVisible(); await expect(page.locator('#toHistory')).toBeFocused();
 });

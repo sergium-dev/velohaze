@@ -23,11 +23,11 @@ test('a late rider loses the haze, a quick one clears it', async ({ page }) => {
 });
 
 test('a test ride can be finished, and nothing about it is saved', async ({ page }) => {
-  await page.goto('/#ready'); await page.evaluate(() => localStorage.setItem('velohaze-places', '{"first":{"s":1234,"rides":2,"time":300,"joules":1,"up":1,"matched":1}}')); await page.reload(); const before = await page.evaluate(() => localStorage['velohaze-places']);
+  await page.goto('/#ride'); await page.evaluate(() => localStorage.setItem('velohaze-places', '{"first":{"s":1234,"rides":2,"time":300,"joules":1,"up":1,"matched":1}}')); await page.reload(); const before = await page.evaluate(() => localStorage['velohaze-places']);
   await page.goto('/?test'); expect((await state(page)).s).toBeLessThan(50); await page.getByRole('button', { name: '16×' }).click(); await page.waitForTimeout(1500);
   await page.getByRole('button', { name: 'Near finish' }).click(); await expect(page.getByRole('heading', { name: 'You made it' })).toBeVisible({ timeout: 20_000 }); await expect(page.locator('#saved')).toHaveText('Test rides aren\'t saved, but you can download this one.');
-  await page.getByRole('button', { name: 'Back to menu' }).click(); expect(await stored(page)).toBe(0); expect(await page.evaluate(() => localStorage['velohaze-places'])).toBe(before); await page.goto('/#ready'); await expect(page.getByText('Continue from 1.2 km')).toBeVisible();
-  await page.getByRole('button', { name: 'No bike? Try it without one' }).click(); await expect(page.locator('#lab')).toBeHidden(); await expect(page.locator('#labToggle')).toBeHidden(); expect((await state(page)).s).toBeGreaterThanOrEqual(1234); // an ordinary ride again
+  await page.getByRole('button', { name: 'Back to menu' }).click(); expect(await stored(page)).toBe(0); expect(await page.evaluate(() => localStorage['velohaze-places'])).toBe(before); await page.goto('/#ride'); await expect(page.locator('#where option:checked')).toHaveText('Continue from 1.2 km');
+  await page.locator('#simulate').click(); await expect(page.locator('#lab')).toBeHidden(); await expect(page.locator('#labToggle')).toBeHidden(); expect((await state(page)).s).toBeGreaterThanOrEqual(1234); // an ordinary ride again
 });
 
 test('after using a slider with the mouse, the arrow keys still turn the knob', async ({ page }) => {
@@ -57,7 +57,7 @@ test('the top bar keeps to one line and off the numbers at any width', async ({ 
   for (const width of [375, 480, 634, 768, 820, 1024, 1180, 1440]) { await page.setViewportSize({ width, height: 866 }); const [t, r] = await Promise.all(['top', 'routeHud'].map((id) => page.locator(`#${id}`).boundingBox())); expect(t.x >= 0 && t.x + t.width <= width && t.height < 60, `one line at ${width}`).toBe(true); expect(t.y + t.height <= r.y || t.x + t.width <= r.x || r.x + r.width <= t.x, `clear of the numbers at ${width}`).toBe(true); }
 });
 test('an ordinary ride follows the clock on this device', async ({ page }) => {
-  await page.clock.install({ time: new Date(2026, 5, 15, 23, 30) }); await page.goto('/#ready'); await page.clock.runFor(200);
+  await page.clock.install({ time: new Date(2026, 5, 15, 23, 30) }); await page.goto('/#ride'); await page.clock.runFor(200);
   const at = () => page.evaluate(() => ({ hour: window.velohaze.st.hour, dark: window.velohaze.st.light.dark })); const night = await at(); expect(night.hour).toBeCloseTo(23.5, 1); expect(night.dark).toBe(1);
   await page.clock.setSystemTime(new Date(2026, 5, 15, 13, 0)); await page.clock.runFor(200); const day = await at(); expect(day.hour).toBeCloseTo(13, 1); expect(day.dark).toBe(0);
 });

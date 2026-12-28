@@ -26,6 +26,7 @@ for (const kind of Object.keys(W.ROUTES)) test('route ' + kind, () => {
   console.log(`${kind}: ${R.length / 1000} km, ${Math.round(up)} m up, ${n} knob changes, built in ${ms.toFixed(0)} ms; first ${(s / 1000).toFixed(0)} km in ${(t / 60).toFixed(0)} min, one change every ${Math.round(t / cues.filter((c) => c.s < s).length)} s, top ${Math.round(vmax * 3.6)} km/h`);
   assert.ok(s >= Math.min(R.length, 60000) - 1, 'a rider using the right knob level never stalls');
 });
+test('every stage has a really steep climb, and none goes on for long', () => { for (const [kind, least, most] of [['first', 7, 10], ['valley', 12, 14], ['stage', 18, 20]]) { const R = W.makeRoute(kind), end = R.length / 5; let top = 0, run = 0, longest = 0; for (let i = 0; i < end; i++) { top = Math.max(top, R.G[i]); run = R.G[i] > 12 ? run + 5 : 0; longest = Math.max(longest, run); } assert.ok(top > least && top <= most, `${kind}: ${top}`); assert.ok(longest < 700, `${kind}: ${longest} m above 12%`); } });
 test('haze clears on a match, holds during grace, closes when wrong', () => {
   const f = W.newFlow(), at = (level, sec, cue = 0) => { for (let i = 0; i < sec * 10; i++) W.stepFlow(f, { level, target: 5, cue, speed: 6, pedalling: true }, 0.6, 0.1); return f.flow; };
   assert.ok(at(5, 30) > 0.95); const before = f.flow; assert.equal(at(2, 8, 1), before); assert.ok(at(2, 20, 1) < 0.35); const low = f.flow; at(4, 10, 1); assert.ok(f.flow <= low && f.flow > low - 0.2); assert.ok(at(null, 30, 1) === 0);

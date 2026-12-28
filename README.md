@@ -15,7 +15,7 @@ You need [Node](https://nodejs.org) 20 or newer, and nothing else. Open http://l
 3. **Start riding.** The bike and monitor stay connected for the next ride.
 
 Without a bike: up and down arrows change the resistance, left and right change how fast you pedal, Esc pauses.
-While you ride, the screen shows only your speed, power, pedalling speed, distance, time and knob. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. The rider stands up on the pedals in a sprint and on climbs steeper than about 6%, and the bike rocks from side to side. Otherwise the view is still. A sprint is measured against your FTP, or your weight if you haven't set one. If your device is set to reduce motion, the rider stays seated. V switches between riding behind the rider and through their eyes, M mutes, and P or the space bar pauses.
+While you ride, your numbers are at the top in the middle, with your knob under them: heart rate, pedalling speed, power and the distance left. Time is at the bottom left. Choose others, such as speed or slope, or change their order, under **Numbers on screen** in Settings or on the pause screen. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. The rider stands up on the pedals in a sprint and on climbs steeper than about 6%, and the bike rocks from side to side. Otherwise the view is still. A sprint is measured against your FTP, or your weight if you haven't set one. If your device is set to reduce motion, the rider stays seated. V switches between riding behind the rider and through their eyes, M mutes, and P or the space bar pauses.
 
 ## Ways to ride
 
@@ -23,7 +23,7 @@ The **Road** menu has:
 
 - **Free ride:** a road without an end, new every time. Stop whenever you like.
 - **Set your distance:** type in the kilometres (up to 500) and the metres of climbing (up to 80 per km), and a road is made to match. **Show me another road** gives a different one with the same numbers.
-- **Stages:** three ready-made ones of 5, 40 and 300 km.
+- **Stages:** three ready-made ones of 5, 40 and 300 km, with climbs of up to about 9%, 14% and 20%. The steepest parts are short.
 - **Your GPX routes:** files you add with **Add a GPX route**, or drop on the page.
 
 The **Workout** menu adds targets for power and pedalling speed, on any road.
@@ -70,7 +70,8 @@ This comes from the makers' help pages and other riders' reports. None of these 
 ## Light and weather
 
 - **Time of day** follows your device's clock: ride at night and it's night, with a moon, a headlight and fireflies. Sunrise and sunset are estimated from the date and time zone, so no location is asked for; they can be an hour or so out.
-- **Weather** starts at random and drifts every few minutes between clear, cloudy, overcast, drizzle and rain. In winter, rain is often snow. It changes how the ride looks and sounds, not the physics.
+- **Weather** starts at random and drifts every few minutes between clear, cloudy, overcast, drizzle and rain. It changes how the ride looks and sounds, not the physics.
+- **Snow** only falls where and when it's normal. A GPX route uses its own place in the world, its heights and today's date; other roads use the climate of your device's time zone. It never snows in summer. Nothing is looked up online.
 - Mist isn't weather: it always tells you how well the knob matches the land.
 
 ## For developers: the test ride
@@ -91,6 +92,8 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage,
 ## How it works
 
 - `src/world.js`: route, speed physics and what the land asks for
+- `src/numbers.js`: which numbers are on screen
+- `src/climate.js`: where and when snow is normal
 - `src/camera.js`: how the rider stands up, and how steep hills look
 - `src/trainer.js`: the kinds of trainer, their words, and feeling the effort when there is no number
 - `src/gpx.js`: turns a GPX file into a route

@@ -2,7 +2,8 @@
 // because the land is built as a strip along the road and would fold over itself on hairpins and loops.
 import { readZwo, planFromPlaces } from './plans.js';
 import { STEP, TAIL, clamp, mix, smooth, noise } from './world.js';
-const RAD = Math.PI / 180, EARTH = 6371008.8, SEA = 200; // exports add 200 m, so it is taken off here and real heights come out right
+const RAD = Math.PI / 180, EARTH = 6371008.8;
+export const SEA = 200; // exports add 200 m, so it is taken off here and real heights come out right
 export const LIMITS = { bytes: 60e6, short: 500, long: 1000e3 };
 
 export function decode(bytes) { // most files are UTF-8; follow the byte marks or the declared encoding when they are not
@@ -47,22 +48,22 @@ export function along(spots, parts) {
 
 // Cleans the points and lays them out by distance: { d, ele, turn } where turn is the unwrapped compass heading leaving each point.
 export function layOut(parts) {
-  const d = [0], ele = [], turn = []; let last = null, total = 0, lift = 0, heading = null, skipped = 0, height = null;
+  const d = [0], ele = [], turn = [], spots = [], spot = (x) => { if (!spots.length || total - spots.at(-1)[0] > 5000) spots.push([Math.round(total), +x[0].toFixed(1), +x[1].toFixed(1)]); }; let last = null, total = 0, lift = 0, heading = null, skipped = 0, height = null;
   for (const part of parts) {
     const p = part.filter((x, i) => { const a = part[i - 1], c = part[i + 1]; if (!a || !c) return true; const out = Math.min(metres(a, x), metres(x, c)); return !(out > 300 && metres(a, c) < out * 0.3); }); // drop single points that jump away and back
     p.forEach((x, i) => {
-      if (!last) { last = x; height = x[2]; ele.push(x[2]); return; }
+      if (!last) { spot(x); last = x; height = x[2]; ele.push(x[2]); return; }
       const far = metres(last, x), gap = i === 0 && far > 200; // recording stopped here and started again elsewhere
       if (gap) { skipped++; if (x[2] !== null && height !== null) lift = height - x[2]; last = x; return; }
       if (far < 3) return; // standing still
       const mid = Math.cos((x[0] + last[0]) / 2 * RAD), h = Math.atan2((((x[1] - last[1] + 540) % 360) - 180) * mid, x[0] - last[0]);
       heading = heading === null ? h : heading + Math.atan2(Math.sin(h - heading), Math.cos(h - heading)); turn.push(heading);
-      total += far; d.push(total); height = x[2] === null ? height : x[2] + lift; ele.push(x[2] === null ? null : height); last = x;
+      total += far; d.push(total); spot(x); height = x[2] === null ? height : x[2] + lift; ele.push(x[2] === null ? null : height); last = x;
     });
   }
   turn.push(heading ?? 0); const have = ele.filter((e) => e !== null).length, flat = have < 2;
   if (!flat) { let a = ele.findIndex((e) => e !== null); for (let i = 0; i < a; i++) ele[i] = ele[a]; for (let i = a + 1; i <= ele.length; i++) if (i === ele.length) { for (let j = a + 1; j < i; j++) ele[j] = ele[a]; } else if (ele[i] !== null) { for (let j = a + 1; j < i; j++) ele[j] = mix(ele[a], ele[i], (d[j] - d[a]) / (d[i] - d[a])); a = i; } }
-  return { d: Float64Array.from(d), ele: Float32Array.from(flat ? d.map(() => SEA) : ele), turn: Float32Array.from(turn), length: total, flat, skipped };
+  return { d: Float64Array.from(d), ele: Float32Array.from(flat ? d.map(() => SEA) : ele), turn: Float32Array.from(turn), length: total, flat, skipped, spots }; // spots: roughly where in the world it is, for the weather
 }
 
 function average(A, r) { const n = A.length, out = new Float64Array(n); let sum = 0, a = 0, b = 0; for (let i = 0; i < n; i++) { while (b < n && b <= i + r) sum += A[b++]; while (a < i - r) sum -= A[a++]; out[i] = sum / (b - a); } return out; } // mean of the neighbours within r samples

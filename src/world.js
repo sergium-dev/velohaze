@@ -16,9 +16,9 @@ export function noise(x, y = 0) { // value noise, 0..1
 }
 
 export const ROUTES = {
-  first: { name: 'First light', km: 5, about: 'Gentle hills, about 15 minutes', up: 4, down: 4, seed: 11 },
-  valley: { name: 'Long valley', km: 40, about: 'Rolling, with a few real climbs', up: 6, down: 7, seed: 23 },
-  stage: { name: 'Grand stage', km: 300, about: 'Mountain passes and fast descents', up: 9, down: 14, seed: 42, mountains: true },
+  first: { name: 'First light', km: 5, about: 'Gentle hills and one short, steep climb, about 15 minutes', up: 4, down: 4, seed: 11, ramps: { share: 0.3, from: 7, to: 10 } },
+  valley: { name: 'Long valley', km: 40, about: 'Rolling, with steep climbs of up to 14%', up: 6, down: 7, seed: 23, ramps: { share: 0.25, from: 8, to: 14 } },
+  stage: { name: 'Grand stage', km: 300, about: 'Mountain passes with stretches of up to 20%, and fast descents', up: 9, down: 14, seed: 42, mountains: true, ramps: { share: 0.2, from: 10, to: 20 } },
 };
 
 // Stretches of road, each with one gradient. Climbs are short because riders are slow on them.
@@ -26,11 +26,12 @@ export function makeSegments(kind, R = ROUTES[kind]) {
   const r = rng(R.seed), total = R.km * 1000, segs = [];
   let s = 0, height = 0, climbing = 0, last = '';
   const add = (len, grade, surface = 'road') => { segs.push({ s, len, grade, surface }); s += len; height += len * grade / 100; };
+  const q = rng(R.seed + 5), ramp = () => { if (!R.ramps || q() >= R.ramps.share) return false; const { from, to } = R.ramps, g = from + q() * (to - from); add(clamp(1700 / g, 90, 200) * (0.8 + q() * 0.4) + 60, g); return true; }; // now and then a climb is short and steep: the steeper, the shorter
   add(250, 0);
   while (s < total + TAIL) {
     if (R.mountains && climbing === 0 && r() < 0.12) climbing = 1;
     if (climbing > 0) { // a pass: 5-10 km up in steps, then down
-      const steps = 14 + Math.floor(r() * 14); for (let i = 0; i < steps; i++) add(250 + r() * 200, 4 + r() * (R.up - 4));
+      const steps = 14 + Math.floor(r() * 14); for (let i = 0; i < steps; i++) { add(250 + r() * 200, 4 + r() * (R.up - 4)); ramp(); }
       add(300, 0); let drop = height; while (drop > 60) { const len = 500 + r() * 900, g = 4 + r() * (R.down - 4); add(len, -g); drop -= len * g / 100; }
       climbing = 0; last = 'down'; continue;
     }
@@ -39,7 +40,7 @@ export function makeSegments(kind, R = ROUTES[kind]) {
     const type = x < pUp ? 'up' : x < pUp + 0.33 ? 'flat' : 'down';
     if (type === last && r() < 0.7) continue;
     last = type;
-    if (type === 'up') add(140 + r() * 220, 1.5 + r() * (R.up - 1.5));
+    if (type === 'up') { if (ramp()) continue; add(140 + r() * 220, 1.5 + r() * (R.up - 1.5)); }
     else if (type === 'flat') add(250 + r() * 350, (r() - 0.5) * 0.8, r() < 0.35 ? 'gravel' : 'road');
     else add(300 + r() * 400, -(1.5 + r() * (R.down - 1.5)));
   }

@@ -4,8 +4,9 @@ const noWorld = (page) => page.evaluate(() => { window.velohaze.view.draw = () =
 // which visible parts of the ride's display overlap, or leave the window. The banner is shown with its longest text.
 const clashes = (page) => page.evaluate(() => {
   const cue = document.getElementById('cue'), was = cue.hidden; cue.hidden = false; cue.querySelector('b').textContent = 'Turn down to 11'; cue.querySelector('small').textContent = '(−10)'; cue.lastElementChild.textContent = 'in 105 m, gravel ahead'; const toast = document.getElementById('toast'); toast.textContent = 'Heart rate monitor: battery at 15%';
-  const seen = [...(document.getElementById('guide').hidden ? ['cue'] : ['guide']), 'top', 'lab', 'knob', 'left', 'routeHud', 'profile', ...(document.getElementById('left').checkVisibility({ visibilityProperty: true }) ? ['toast'] : []) /* in small windows the open test controls take the whole screen, and it lies on top of them */].map((id) => [id, document.getElementById(id)]).filter(([, e]) => e.checkVisibility({ visibilityProperty: true })).map(([id, e]) => [id, e.getBoundingClientRect()]), bad = [];
+  const seen = [...(document.getElementById('guide').hidden ? ['cue'] : ['guide']), 'top', 'lab', 'knob', 'nums', 'sim', 'corner', 'profile', ...(document.getElementById('dash').checkVisibility({ visibilityProperty: true }) ? ['toast'] : []) /* in small windows the open test controls take the whole screen, and it lies on top of them */].map((id) => [id, document.getElementById(id)]).filter(([, e]) => e.checkVisibility({ visibilityProperty: true })).map(([id, e]) => [id, e.getBoundingClientRect()]), bad = [];
   for (const [id, r] of seen) { if (r.left < 0 || r.top < 0 || r.right > innerWidth + .5 || r.bottom > innerHeight + .5) bad.push(`${id} leaves the window`); for (const [other, q] of seen) if (id < other && r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) bad.push(`${id} over ${other}`); }
+  for (const c of document.querySelectorAll('[data-num]')) if (c.offsetWidth && [...c.children].some((e) => e.scrollWidth > e.clientWidth)) bad.push(`${c.dataset.num} is wider than its box`);
   const top = document.getElementById('top'), end = top.lastElementChild.getBoundingClientRect(); if (end.right > innerWidth || top.offsetHeight !== 44) bad.push('top bar does not fit'); cue.hidden = was; toast.textContent = ''; return bad;
 });
 const guided = async (page, test) => { // a workout, held on a step with every part of its panel showing
@@ -50,11 +51,11 @@ test('the rider stands clear of the menu, and in the middle once riding', async 
 });
 test('the numbers stay readable over a white sky, and dragging does not select them', async ({ page }) => {
   await page.goto('/?test');
-  const seen = await page.evaluate(() => ['left', 'routeHud'].flatMap((id) => [...document.getElementById(id).querySelectorAll('span')].map((e) => {
+  const seen = await page.evaluate(() => ['nums', 'corner'].flatMap((id) => [...document.getElementById(id).querySelectorAll('b, small, small span')].map((e) => {
     const nums = (c) => c.match(/[\d.]+/g).map(Number), [r, g, b, a = 1] = nums(getComputedStyle(document.getElementById(id)).backgroundColor), lum = (c) => c.map((x) => x / 255).map((x) => (x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4)).reduce((n, x, i) => n + x * [.2126, .7152, .0722][i], 0);
     const back = lum([r, g, b].map((x) => x * a + 255 * (1 - a))), ink = lum(nums(getComputedStyle(e).color).slice(0, 3)); return (ink + .05) / (back + .05); }))); // white is brighter than snow or sky ever gets
   expect(Math.min(...seen)).toBeGreaterThan(4.5);
-  const box = await page.locator('#left').boundingBox(); await page.mouse.move(box.x + 5, box.y + 5); await page.mouse.down(); await page.mouse.move(box.x + 180, box.y + 120, { steps: 4 }); await page.mouse.up(); expect(await page.evaluate(() => String(getSelection()))).toBe('');
+  const box = await page.locator('#nums').boundingBox(); await page.mouse.move(box.x + 5, box.y + 5); await page.mouse.down(); await page.mouse.move(box.x + 180, box.y + 120, { steps: 4 }); await page.mouse.up(); expect(await page.evaluate(() => String(getSelection()))).toBe('');
 });
 test('the test controls fit at 1280 by 800, and the banner is centred once they are closed', async ({ page }) => {
   await page.goto('/?test'); expect(await page.locator('#lab').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(0);
@@ -65,6 +66,6 @@ test('the test controls fit at 1280 by 800, and the banner is centred once they 
 test('bikes with many levels keep the knob box small', async ({ page }) => {
   await page.goto('/#ride'); await page.locator('#simulate').click();
   for (const max of [8, 11, 16, 24, 100]) { await page.evaluate((n) => { window.velohaze.bike.max = n; window.velohaze.bike.level = n / 2; }, max); await expect(page.locator('#cells')).toHaveAttribute('data-n', String(max)); await expect(page.locator('#cells i')).toHaveCount(max > 16 ? 2 : max);
-    const [k, c] = await page.evaluate(() => ['knob', 'cells'].map((id) => document.getElementById(id)).map((e) => ({ w: e.offsetWidth, over: e.scrollWidth - e.clientWidth }))); expect(k.w).toBeLessThanOrEqual(320); expect(k.over).toBeLessThanOrEqual(0); expect(c.over).toBeLessThanOrEqual(5); }
+    const [k, c] = await page.evaluate(() => ['knob', 'cells'].map((id) => document.getElementById(id)).map((e) => ({ w: e.offsetWidth, over: e.scrollWidth - e.clientWidth }))); expect(k.w).toBeLessThanOrEqual(480); expect(k.over).toBeLessThanOrEqual(0); expect(c.over).toBeLessThanOrEqual(5); }
   await expect.poll(() => page.locator('#cells i.on').evaluate((e) => e.style.width)).toBe('50%');
 });

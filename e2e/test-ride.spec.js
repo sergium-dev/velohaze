@@ -37,7 +37,7 @@ test('after using a slider with the mouse, the arrow keys still turn the knob', 
 
 test('nothing overlaps or runs off the screen @touch', async ({ page }) => {
   await page.goto('/?test&ride=stage'); await page.getByRole('button', { name: 'Next climb' }).click(); await expect(page.locator('#cue')).toBeVisible();
-  const { width, height } = page.viewportSize(), box = {}; for (const id of ['cue', 'top', 'lab', 'knob', 'left', 'routeHud']) { box[id] = await page.locator(`#${id}`).boundingBox(); const b = box[id]; expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `${id} is on the screen`).toBe(true); }
+  const { width, height } = page.viewportSize(), box = {}; for (const id of ['cue', 'top', 'lab', 'knob', 'nums', 'sim', 'corner']) { box[id] = await page.locator(`#${id}`).boundingBox(); const b = box[id]; expect(b.x >= 0 && b.y >= 0 && b.x + b.width <= width && b.y + b.height <= height, `${id} is on the screen`).toBe(true); }
   const ids = Object.keys(box); for (const a of ids) for (const b of ids) if (a < b) { const p = box[a], q = box[b]; expect(p.x < q.x + q.width && q.x < p.x + p.width && p.y < q.y + q.height && q.y < p.y + p.height, `${a} and ${b} overlap`).toBe(false); }
 });
 
@@ -54,7 +54,7 @@ test('the time of day and the weather can be set, and change the picture', async
 });
 test('the top bar keeps to one line and off the numbers at any width', async ({ page }) => {
   await page.goto('/?test');
-  for (const width of [375, 480, 634, 768, 820, 1024, 1180, 1440]) { await page.setViewportSize({ width, height: 866 }); const [t, r] = await Promise.all(['top', 'routeHud'].map((id) => page.locator(`#${id}`).boundingBox())); expect(t.x >= 0 && t.x + t.width <= width && t.height < 60, `one line at ${width}`).toBe(true); expect(t.y + t.height <= r.y || t.x + t.width <= r.x || r.x + r.width <= t.x, `clear of the numbers at ${width}`).toBe(true); }
+  for (const width of [375, 480, 634, 768, 820, 1024, 1180, 1440]) { await page.setViewportSize({ width, height: 866 }); const [t, r] = await Promise.all(['top', 'nums'].map((id) => page.locator(`#${id}`).boundingBox())); expect(t.x >= 0 && t.x + t.width <= width && t.height < 60, `one line at ${width}`).toBe(true); expect(t.y + t.height <= r.y || t.x + t.width <= r.x || r.x + r.width <= t.x, `clear of the numbers at ${width}`).toBe(true); }
 });
 test('an ordinary ride follows the clock on this device', async ({ page }) => {
   await page.clock.install({ time: new Date(2026, 5, 15, 23, 30) }); await page.goto('/#ride'); await page.clock.runFor(200);
@@ -73,7 +73,7 @@ test('the rider stands up on steep climbs and in a sprint, and otherwise the cam
   const still = { x: 0, y: 0, back: 0, roll: 0, wide: 0, stand: 0, rock: 0 }, pose = () => page.evaluate(() => ({ ...window.velohaze.st.pose })), ride = (s, w) => page.evaluate(([s, w]) => { const v = window.velohaze; v.lab.watts = w; for (let i = 0; i < 160; i++) { v.st.s = s; v.step(0.05); } return { ...v.st.pose }; }, [s, w]);
   await page.goto('/?test'); await page.getByRole('button', { name: '30%: a very steep road' }).click(); expect(await page.evaluate(() => window.velohaze.route.kind)).toBe('steep'); expect(await ride(60, 200)).toEqual(still); expect((await ride(60, 600)).stand).toBeGreaterThan(.9);
   await page.keyboard.press('Escape'); await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible(); const a = await pose(); await page.waitForTimeout(300); expect(await pose()).toEqual(a); await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Steepest up' }).click(); const { s } = await state(page); expect((await ride(s + 200, 150)).stand).toBeGreaterThan(.9); await expect(page.locator('#land')).toHaveText('30% uphill'); await page.getByRole('button', { name: 'Steepest down' }).click(); const down = (await state(page)).s; expect(await ride(down + 200, 150)).toEqual(still); await expect(page.locator('#land')).toHaveText('30% downhill'); expect((await pixels(page)).error).toBe(0);
+  await page.getByRole('button', { name: 'Steepest up' }).click(); const { s } = await state(page); expect((await ride(s + 200, 150)).stand).toBeGreaterThan(.9); await expect(page.locator('#slope')).toHaveText('30%'); await expect(page.locator('#slopeWay')).toHaveText('uphill'); await page.getByRole('button', { name: 'Steepest down' }).click(); const down = (await state(page)).s; expect(await ride(down + 200, 150)).toEqual(still); await expect(page.locator('#slope')).toHaveText('30%'); await expect(page.locator('#slopeWay')).toHaveText('downhill'); expect((await pixels(page)).error).toBe(0);
   await page.keyboard.press('Escape'); await page.locator('#quit').click(); await page.locator('#quit').click(); await page.goto('/?test#ride'); await page.emulateMedia({ reducedMotion: 'reduce' }); await page.reload(); expect(await ride(60, 600)).toEqual(still);
 });
 test('behind the rider, they are in the middle of the picture, on bends too', async ({ page }) => {

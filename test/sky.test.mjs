@@ -22,7 +22,8 @@ test('night is darker than day, cloud greys the sky and removes shadows', () => 
 });
 test('weather wanders through every kind, smoothly, and snow keeps to winter', () => {
   const run = (summer, seed) => { const q = rng(seed), w = newWeather(summer, q), seen = new Set([w.kind]); for (let t = 0; t < 40 * 3600; t += 2) { const { cover, rain, snow } = w; stepWeather(w, 2, summer, q); seen.add(w.kind); for (const [a, b] of [[cover, w.cover], [rain, w.rain], [snow, w.snow]]) assert.ok(Math.abs(a - b) < .05); for (const k of ['cover', 'rain', 'snow', 'wet', 'white']) assert.ok(w[k] >= 0 && w[k] <= 1.0001); if (w.rain > .3) assert.ok(w.cover > .5, 'no rain from a clear sky'); } return seen; };
-  assert.deepEqual([...run(1, 1)].sort(), ['clear', 'cloudy', 'drizzle', 'overcast', 'rain']); assert.ok(run(-1, 2).has('snow')); assert.ok(!run(0, 3).has('snow'));
+  assert.deepEqual([...run(0, 1)].sort(), ['clear', 'cloudy', 'drizzle', 'overcast', 'rain']); assert.ok(run(.6, 2).has('snow')); assert.ok(!run(0, 3).has('snow')); assert.ok(run(1, 4).has('snow') && !run(1, 4).has('rain'), 'too cold for rain');
+  const w = settle({ kind: 'snow', left: 500 }); for (let t = 0; t < 120; t += 1) stepWeather(w, 1, 0); assert.equal(w.snow, 0, 'snow turns to rain on the way down'); assert.ok(w.rain > .3);
   assert.equal(new Set(Array.from({ length: 60 }, (_, i) => newWeather(0, rng(i)).kind)).size, 5, 'rides start in different weather'); const s = settle({ kind: 'rain', left: 1 }); assert.equal(s.wet, 1);
 });
 test('hours from a date', () => assert.equal(hoursOf(new Date(2026, 0, 1, 18, 30)), 18.5));

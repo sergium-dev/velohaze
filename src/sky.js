@@ -42,12 +42,13 @@ export function lightFor({ el, day }, { cover }) {
 export const WEATHERS = { clear: { name: 'Clear', cover: .12, rain: 0, snow: 0 }, cloudy: { name: 'Some cloud', cover: .5, rain: 0, snow: 0 }, overcast: { name: 'Overcast', cover: .92, rain: 0, snow: 0 }, drizzle: { name: 'Drizzle', cover: .85, rain: .35, snow: 0 }, rain: { name: 'Rain', cover: 1, rain: 1, snow: 0 }, snow: { name: 'Snow', cover: .9, rain: 0, snow: 1 } };
 const NEXT = { clear: { cloudy: 1 }, cloudy: { clear: 3, overcast: 2, drizzle: 1 }, overcast: { cloudy: 3, drizzle: 2, rain: 2 }, drizzle: { cloudy: 2, overcast: 1, rain: 1 }, rain: { drizzle: 2, overcast: 1 }, snow: { overcast: 2, cloudy: 2 } }, START = { clear: 7, cloudy: 6, overcast: 3, drizzle: 2, rain: 2 };
 const pick = (odds, random) => { let r = random() * Object.values(odds).reduce((a, b) => a + b, 0); for (const [k, n] of Object.entries(odds)) if ((r -= n) < 0) return k; return Object.keys(odds)[0]; };
-const cold = (kind, summer, random) => (summer < -.45 && (kind === 'rain' || kind === 'drizzle') && random() < .6 ? 'snow' : kind); // in winter, rain is often snow
+const cold = (kind, snowy, random) => (snowy > 0 && (kind === 'rain' || kind === 'drizzle') && random() < snowy ? 'snow' : kind); // snowy = how often rain is snow in this place at this time of year (climate.js)
 const lasts = (random) => 240 + random() * 420; // seconds
-export function newWeather(summer = 0, random = Math.random) { const kind = cold(pick(START, random), summer, random), w = { kind, left: lasts(random) }; return settle(w); }
+export function newWeather(snowy = 0, random = Math.random) { const kind = cold(pick(START, random), snowy, random), w = { kind, left: lasts(random) }; return settle(w); }
 export function settle(w) { const { cover, rain, snow } = WEATHERS[w.kind]; return Object.assign(w, { cover, rain, snow, wet: rain ? 1 : 0, white: snow }); } // as if it had been like this for a while
-export function stepWeather(w, dt, summer = 0, random = Math.random) {
-  w.left -= dt; if (w.left <= 0) { w.kind = cold(pick(NEXT[w.kind], random), summer, random); w.left = lasts(random); }
+export function stepWeather(w, dt, snowy = 0, random = Math.random) {
+  if (w.kind === 'snow' && !snowy) w.kind = 'drizzle'; else if (snowy > .95 && (w.kind === 'rain' || w.kind === 'drizzle')) w.kind = 'snow'; // riding down into milder air, or up into the cold
+  w.left -= dt; if (w.left <= 0) { w.kind = cold(pick(NEXT[w.kind], random), snowy, random); w.left = lasts(random); }
   const go = WEATHERS[w.kind], to = (k, v, up, down = up) => { w[k] += clamp(v - w[k], -dt / down, dt / up); };
   to('cover', go.cover, 80); if (go.rain + go.snow === 0 || w.cover > .7) { to('rain', go.rain, 60); to('snow', go.snow, 60); } // clouds arrive before rain
   to('wet', w.rain > .05 ? 1 : 0, 90, 420); to('white', w.snow > .05 ? 1 : 0, 240, 600); return w;

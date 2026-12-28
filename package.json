@@ -1,11 +1,18 @@
 {
   "name": "velohaze",
+  "version": "0.9.0",
+  "description": "A free cycling game for the exercise bike you already have",
+  "license": "MIT",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node serve.mjs",
     "test": "node --test test/*.mjs",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "pack": "node pack.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1"

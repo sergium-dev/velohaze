@@ -17,7 +17,7 @@ export async function pick(options) {
   let ticks = 0; const t = performance.now(), timer = setInterval(() => { ticks++; }, 25); // counts only while the page gets to run, so a busy computer isn't mistaken for a person
   try { return await navigator.bluetooth.requestDevice(options); } catch (e) {
     if (e.name !== 'NotFoundError' || ticks > 10 || performance.now() - t > 1500) throw e; const off = (await navigator.bluetooth.getAvailability?.().catch(() => true)) === false;
-    throw Object.assign(new Error(off ? 'Bluetooth is off. Turn it on, then try again.' : `This browser can't show a list of Bluetooth devices. Open ${location.host} in Chrome or Edge instead.`), { name: 'NoList' });
+    throw Object.assign(new Error(off ? 'Bluetooth is off. Turn it on, then try again.' : `This browser can't show a list of Bluetooth devices. Open ${location.host || 'this file'} in Chrome or Edge instead.`), { name: 'NoList' });
   } finally { clearInterval(timer); }
 }
 // ownMax: the highest level, if the bike says. feels: the level comes from the effort instead of a number. estimated: it doesn't send power, so that's a guess

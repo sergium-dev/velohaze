@@ -1,21 +1,47 @@
-# Velohaze (prototype)
+# Velohaze
 
-Indoor rides through a misty, low-res world. Turn your resistance knob, or shift gears, to match the land and the haze lifts.
+**A free cycling game for the exercise bike you already have.** Ride through a misty, low-res world. Turn your resistance knob, or shift gears, to match the land and the haze lifts.
 
-## Run it
+No account, no subscription, no ads. Your rides stay on your own computer.
 
-```bash
-npm start
-```
+| Wrong level: the haze closes in | Right level: it lifts |
+|---|---|
+| ![A cyclist on a misty road. A sign says to turn up to level 6](docs/haze.png) | ![The same road in clear evening light](docs/clear.png) |
 
-You need [Node](https://nodejs.org) 20 or newer, and nothing else. Open http://localhost:8421 in Chrome or Edge (they can connect to Bluetooth bikes). Other browsers can ride with the simulated bike.
+## Start riding
+
+**[Ride now in your browser](https://sergium-dev.github.io/velohaze/)**, with nothing to install. Use **Chrome or Edge** on a Mac or Windows computer with Bluetooth.
 
 1. **Connect your bike**, and a heart rate monitor if you have one. Pedal and you see your numbers. No bike? You can try it without one.
-2. **Choose your ride**: a road and, if you like, a workout. What you rode last is already chosen.
-3. **Start riding.** The bike and monitor stay connected for the next ride.
+2. **Choose your ride**: a road and, if you like, a workout.
+3. **Start riding.**
+
+Prefer to keep your own copy?
+
+- **One file:** download [velohaze.html](https://github.com/sergium-dev/velohaze/releases/latest/download/velohaze.html) and open it in Chrome or Edge. It works without internet.
+- **The source code:** install [Node](https://nodejs.org) 20 or newer, download this project, run `npm start` in its folder and open http://localhost:8421.
+
+**Safari, Firefox, iPhone and iPad** can't connect to Bluetooth bikes, but you can look around on a simulated one.
+
+## Will my bike work?
+
+It should, if it has Bluetooth and works with other cycling apps. But only a Basic-Fit bike with a numbered knob has been ridden for real so far, so **[please tell us how yours does](https://github.com/sergium-dev/velohaze/issues/new?template=bike.yml)**, whether it works or not.
+
+| Bike or trainer | Works? |
+|---|---|
+| Basic-Fit bike with a numbered knob | Yes |
+| Yours? | [Tell us](https://github.com/sergium-dev/velohaze/issues/new?template=bike.yml) |
+
+| | |
+|---|---|
+| ![Standing on the pedals on a steep climb between orange trees](docs/climb.png) | ![A fast descent in the afternoon](docs/noon.png) |
+| ![Riding at night with a headlight and fireflies](docs/night.png) | ![Riding through snow](docs/snow.png) |
+
+## While you ride
+
+While you ride, your numbers are at the top in the middle, with your knob under them: heart rate, pedalling speed, power and the distance left. Time, speed, slope and metres climbed are at the bottom left. Choose others, or change their order, under **Numbers on screen** in Settings or on the pause screen. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. The rider stands up on the pedals in a sprint and on climbs steeper than about 6%, and the bike rocks from side to side. Otherwise the view is still. A sprint is measured against your FTP, or your weight if you haven't set one. If your device is set to reduce motion, the rider stays seated. V switches between riding behind the rider and through their eyes, M mutes, and P or the space bar pauses.
 
 Without a bike: up and down arrows change the resistance, left and right change how fast you pedal, Esc pauses.
-While you ride, your numbers are at the top in the middle, with your knob under them: heart rate, pedalling speed, power and the distance left. Time, speed, slope and metres climbed are at the bottom left. Choose others, or change their order, under **Numbers on screen** in Settings or on the pause screen. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. The rider stands up on the pedals in a sprint and on climbs steeper than about 6%, and the bike rocks from side to side. Otherwise the view is still. A sprint is measured against your FTP, or your weight if you haven't set one. If your device is set to reduce motion, the rider stays seated. V switches between riding behind the rider and through their eyes, M mutes, and P or the space bar pauses.
 
 ## Ways to ride
 
@@ -28,7 +54,7 @@ The **Road** menu has:
 
 The **Workout** menu adds targets for power and pedalling speed, on any road.
 
-## Which trainers work
+## Set it up for your trainer
 
 Pick yours under **Settings**. It changes what the game asks for and how it says it.
 
@@ -44,8 +70,6 @@ Pick yours under **Settings**. It changes what the game asks for and how it says
 - Without numbers, choose how hard the hills feel: gentle, medium or hard.
 - It reads the Bluetooth signals for fitness machines, power meters, and speed and cadence sensors. ANT+ doesn't work in browsers.
 - A bike that sends no power gets a guess, from its level and your pedalling speed, or from the back wheel's speed. Guesses are marked, and never count as a record or towards your FTP.
-
-Only a Basic-Fit bike with a numbered knob has been ridden for real. The others are tested with made-up signals.
 
 ## Heart rate and training numbers
 
@@ -73,46 +97,6 @@ This comes from the makers' help pages and other riders' reports. None of these 
 - **Weather** starts at random and drifts every few minutes between clear, cloudy, overcast, drizzle and rain. It changes how the ride looks and sounds, not the physics.
 - **Snow** only falls where and when it's normal. A GPX route uses its own place in the world, its heights and today's date; other roads use the climate of your device's time zone. It never snows in summer. Nothing is looked up online.
 - Mist isn't weather: it always tells you how well the knob matches the land.
-
-## For developers: the test ride
-
-It isn't in the menu. Open http://localhost:8421/?test to start in one straight away. It adds a panel of controls (press T to hide it), and nothing about it is saved. When it ends you can download its files, which are marked as a simulated bike.
-
-- **Who turns the knob:** you, a quick rider who follows every change, or a late one who loses the haze.
-- **Time:** from a quarter speed to 16 times faster.
-- **Place:** drag the slider or the hills at the bottom, or jump to the next climb, descent or gravel, the steepest parts, or just before the finish. **30%** switches to a 4 km road with climbs and descents of up to 30%.
-- **Power**, **heart rate**, **clarity**, **time of day** and **weather:** the game decides until you change one. **Auto** hands one back, **Reset** hands them all back. `?hour=21&weather=rain` in the address does the same.
-- **Diagnostics, what the physics is doing:** the speed you would settle at on this slope, and the watts going to or coming from your legs, the hill, the tyres and the air.
-- **Diagnostics, what the game is doing:** whether the knob matches, whether the haze is clearing or closing in, and the frame rate.
-
-Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage, or `&ride=free&seed=5` for the same free ride each time.
-
-**No bike? Try it without one** on the first screen is an ordinary ride on a simulated bike: it is saved like any other.
-
-## How it works
-
-- `src/world.js`: route, speed physics and what the land asks for
-- `src/numbers.js`: which numbers are on screen
-- `src/climate.js`: where and when snow is normal
-- `src/camera.js`: how the rider stands up, and how steep hills look
-- `src/trainer.js`: the kinds of trainer, their words, and feeling the effort when there is no number
-- `src/gpx.js`: turns a GPX file into a route
-- `src/trip.js`: makes a road with the distance and climbing you ask for
-- `src/workout.js`: guided workouts: the ready-made ones, targets, timing and knob advice
-- `src/plans.js`: reads workout files, and instructions written into a GPX file
-- `src/coach.js`: shows the workout in the menu, while riding and in the results
-- `src/lab.js`: the test ride's controls
-- `src/sky.js`: sunrise and sunset, the colours of the light, and the weather
-- `src/render.js`: the world, drawn in WebGL2 at about 270 lines and scaled up. Tree shadows are drawn once per 100 m of road, not every frame.
-- `src/compose.js`: writes the music bar by bar, following set rules and chance
-- `src/audio.js`: plays the music, wind, rain, tyres, freewheel, birds and crickets, all synthesised
-- `src/bike.js`, `src/decode.js`: Bluetooth bikes, heart rate monitors and the simulated bike. Nothing is written to any of them.
-- `src/history.js`, `src/stats.js`, `src/charts.js`: the history page, its sums and its charts
-- `src/watches.js`: the steps for each make of watch
-- `src/metrics.js`: zones, normalized power, intensity and training stress
-- `src/record.js`, `src/store.js`: one reading a second, saved every 5 seconds in the browser's own database
-- `src/place.js`: how far you have got on each route
-- `src/files.js`: FIT, GPX, TCX and CSV files
 
 ## Guided workouts
 
@@ -159,14 +143,30 @@ Your place on each route is kept too, apart from free rides. Choose that route a
 Heart rate is in all four. FIT and CSV also have leg balance and the gaps between heartbeats, and FIT has normalized power, intensity and training stress.
 Calories are estimated from the work done on the pedals.
 
-## Tests
+## Privacy
 
-- `npm test`: the rules, files and music, in about a second.
-- `npm run test:browser`: real rides in Chromium and WebKit (the engine inside Safari), and at iPad size, including a stand-in heart rate strap, and a stand-in Bluetooth bike that replays messages from a real one. The first time, run `npm install` and then `npx playwright install chromium webkit`. Keep the computer awake while they run.
-
-They can't tell you how a real bike, a real heart rate monitor, a real iPad or the music feels.
+Velohaze has no accounts, ads or tracking. It only reads from your bike and never sends anything to it. Rides, routes and settings stay in your browser.
 
 ## Not done yet
 
-A calibration ride, and an iPad app.
-Knob levels 3 to 5 and 7 to 11 on the simulated bike are estimates.
+- Changing a smart trainer's resistance by itself, and virtual gears.
+- Older Tacx and Wahoo trainers that only speak their maker's own Bluetooth language.
+- Sending rides straight to Strava or Intervals.icu. For now, download the FIT file and upload that.
+- Making workouts inside the app, training plans, and miles.
+- An iPad app, other languages, and a calibration ride.
+- Apple Watch needs [a small app of our own](companion/README.md) that you have to build yourself for now.
+- Knob levels 3 to 5 and 7 to 11 on the simulated bike are estimates.
+
+## Is this the right app for you?
+
+Velohaze is made for bikes that **you** adjust. If you have a smart trainer and want the app to set the resistance, these free, open-source apps do that: [Auuki](https://github.com/dvmarinoff/Auuki) for structured workouts, [Serpentine](https://github.com/chrisperkles/serpentine) for real roads and group rides, and [Tornante](https://github.com/lobmaierleo/tornante) (in German) for workouts and virtual gears.
+
+## Help out
+
+Tell us about your bike, report a problem or suggest an idea under [Issues](https://github.com/sergium-dev/velohaze/issues). To change the code, start with [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence
+
+[MIT](LICENSE). Velohaze isn't connected to Basic-Fit or any other maker named here.
+
+Riding is exercise: stop if you feel unwell, and ask a doctor first if you have a heart condition.

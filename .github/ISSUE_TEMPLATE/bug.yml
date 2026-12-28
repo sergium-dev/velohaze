@@ -1,0 +1,12 @@
+name: Something is broken
+description: A problem that isn't about connecting a bike
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened?, description: What you did, what you expected and what you saw. A picture helps. }
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes: { label: Computer and browser, placeholder: "Windows laptop, Edge 143" }
+    validations: { required: true }

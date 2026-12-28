@@ -62,7 +62,7 @@ test('watch owners get steps for their make, and a watch that is not sharing say
 });
 
 test('what went wrong stays on the screen', async ({ page }) => {
-  await page.addInitScript(noBike, 700); await page.goto('/'); const msg = page.locator('#msg');
+  await page.addInitScript(noBike, 2000); await page.goto('/'); const msg = page.locator('#msg');
   for (const id of ['#connectBike', '#connectAll']) { await page.click(id); await expect(msg).toContainText('Choose your bike from the list'); await expect(msg).toContainText('No bike chosen.'); await page.waitForTimeout(1200); await expect(msg).toContainText('No bike chosen.'); await expect(msg).toHaveClass('wrong'); }
 });
 test('a browser that has no list of devices says so at once, and names one that does', async ({ page }) => {

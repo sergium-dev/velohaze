@@ -15,7 +15,7 @@ You need [Node](https://nodejs.org) 20 or newer, and nothing else. Open http://l
 3. **Start riding.** The bike and monitor stay connected for the next ride.
 
 Without a bike: up and down arrows change the resistance, left and right change how fast you pedal, Esc pauses.
-While you ride, the screen shows only your speed, power, pedalling speed, distance, time and knob. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. V switches between riding behind the rider and through their eyes, M mutes, and P or the space bar pauses.
+While you ride, the screen shows only your speed, power, pedalling speed, distance, time and knob. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. The camera moves with your effort: it sways and drops in low when you sprint, and a sudden jump leaves it behind for a moment. A sprint is measured against your FTP, or your weight if you haven't set one. It holds still if your device is set to reduce motion. V switches between riding behind the rider and through their eyes, M mutes, and P or the space bar pauses.
 
 ## Ways to ride
 
@@ -91,6 +91,7 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage,
 ## How it works
 
 - `src/world.js`: route, speed physics and what the land asks for
+- `src/camera.js`: how the camera moves with your effort
 - `src/trainer.js`: the kinds of trainer, their words, and feeling the effort when there is no number
 - `src/gpx.js`: turns a GPX file into a route
 - `src/trip.js`: makes a road with the distance and climbing you ask for

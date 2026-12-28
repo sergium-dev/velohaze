@@ -1,5 +1,6 @@
 import { ROUTES, makeRoute, makeCues, cueIndex, offBy, roadAt, stepSpeed, stepFlow, newFlow, clamp, GRACE } from './world.js';
 import { createRenderer } from './render.js';
+import { STILL, newCamera, ownPace, poseOf, stepCamera } from './camera.js';
 import { createAudio } from './audio.js';
 import { simulatedBike, bluetoothBike, heartRateMonitor, heartOf, balanceOf, takeBeats } from './bike.js';
 import { TRAINERS, HILLS, newFeel, feelEffort, wheelPower, pedalPower } from './trainer.js';
@@ -65,7 +66,7 @@ function reset(kind) {
   if (route?.key !== keyOf(kind)) route = Object.assign(build(kind), { key: keyOf(kind) }); view.setRoute(route);
   cues = makeCues(route, wants());
   const from = placeOn(kind);
-  st = { s: opts.has('at') ? clamp(Number(opts.get('at')) || 0, 0, route.length - 50) : from ? from.s : 0, before: from || nowhere(), v: 0, u: 1.1, lean: 0, crank: 0, time: 0, light: null, weather: null, flow: 0.15, cues, cueI: 0, f: newFlow(), ride: 0, joules: 0, up: 0, down: 0, start: 0, power: 0, shift: { x: 0, y: 0, z: 0 } };
+  st = { s: opts.has('at') ? clamp(Number(opts.get('at')) || 0, 0, route.length - 50) : from ? from.s : 0, before: from || nowhere(), v: 0, u: 1.1, lean: 0, crank: 0, time: 0, light: null, weather: null, flow: 0.15, cues, cueI: 0, f: newFlow(), ride: 0, joules: 0, up: 0, down: 0, start: 0, power: 0, shift: { x: 0, y: 0, z: 0 }, camera: newCamera(), pose: STILL };
   weather = null; skies(0); st.start = st.s; st.cueI = cueIndex(cues, st.s); st.f.cue = st.cueI; cued = -1; if (opts.has('flow')) st.f.flow = Number(opts.get('flow')); drawProfile();
 }
 kind = ROUTES[opts.get('ride') ?? lastRide.route] ? opts.get('ride') ?? lastRide.route : 'first'; customAt = keyOf('custom'); const begins = kind; reset(kind);
@@ -178,6 +179,7 @@ function step(dt) {
   st.crank = (st.crank + (running ? bike.cadence : 0) * 2 * Math.PI / 60 * dt) % (Math.PI * 200);
   const bend = (roadAt(route, st.s + 12).heading - road.heading) / 12; st.lean += (clamp(Math.atan(bend * st.v * st.v / 9.81), -0.5, 0.5) - st.lean) * Math.min(1, dt * 2.5);
   st.u = 1.1 + Math.sin(st.s * 0.021) * 0.25;
+  if (running) { stepCamera(st.camera, bike.power, ownPace({ ftp: body().ftp, mass: number('mass', 30, 200, 75) }), dt); st.pose = calm.matches ? STILL : poseOf(st.camera, st); } // it holds still while paused, and always for people who ask their device for less motion
 }
 
 // What the bike doesn't say itself: a guess at the power if it sends none, and the effort where there are no numbers to read

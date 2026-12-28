@@ -69,3 +69,9 @@ test('first person can be switched on and off, and is remembered', async ({ page
   await page.locator('#pause').click(); await b.selectOption('First person'); await page.locator('#resume').click(); await expect.poll(on).toBe(true); expect((await pixels(page)).error).toBe(0);
   await page.goto('/?test'); await expect.poll(on).toBe(true); await page.keyboard.press('v'); await expect.poll(on).toBe(false); await expect(b).toHaveValue('');
 });
+test('the camera comes alive in a sprint, holds still on pause, and never moves for people who ask for less motion', async ({ page }) => {
+  const push = (w) => page.evaluate((n) => { const v = window.velohaze; v.lab.watts = n; const seen = []; for (let i = 0; i < 200; i++) { v.step(0.05); seen.push(v.st.pose.roll); } return { swing: Math.max(...seen.slice(100)) - Math.min(...seen.slice(100)), wide: v.st.pose.wide }; }, w), pose = () => page.evaluate(() => ({ ...window.velohaze.st.pose }));
+  await page.goto('/?test'); const easy = await push(80), sprint = await push(600); expect(easy.wide).toBe(0); expect(sprint.wide).toBeGreaterThan(7); expect(sprint.swing).toBeGreaterThan(0.02); expect(easy.swing).toBeLessThan(0.002); expect((await pixels(page)).error).toBe(0);
+  await page.keyboard.press('Escape'); await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible(); const a = await pose(); await page.waitForTimeout(300); expect(await pose()).toEqual(a);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/?test'); await push(600); expect(await pose()).toEqual({ x: 0, y: 0, back: 0, roll: 0, wide: 0 });
+});

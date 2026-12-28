@@ -40,8 +40,8 @@ fieldset{border:0;padding:0;margin:0 0 22px}legend,.lab{font-weight:600;padding:
 /* one stack, top centre: the numbers, the knob, then what to do. It grows downwards, so nothing in it can overlap */
 #dash{position:absolute;top:max(16px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 540px);display:flex;flex-direction:column;align-items:center;gap:8px}#dash>*{max-width:100%}@media (min-width:1101px){#hud:has(#labToggle[hidden]) #dash{max-width:calc(100% - 260px)}}
 :is(#nums,#corner){display:flex;flex-wrap:wrap;justify-content:center;background:rgba(31,27,42,.8);border-radius:4px;padding:8px 4px}:is(#nums,#corner)>div{padding:0 14px;min-width:84px;text-align:center;white-space:nowrap}:is(#nums,#corner) b{display:block;font-size:40px;line-height:1.05;letter-spacing:-.03em}:is(#nums,#corner) small{display:block;font-size:14px;line-height:1.4;color:var(--dim)}:is(#nums,#corner) .off,:is(#nums,#corner):not(:has(>:not(.off,[hidden]))){display:none}
-/* above the hills, and above the test ride's buttons when those are on the left */ #corner{position:absolute;left:20px;bottom:74px}#hud.panelled #corner{bottom:180px}
-#numbersList{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px}#numbersList label{display:grid;grid-template-columns:1ch 1fr;gap:12px;align-items:center}#numbersList .wide{grid-column:1/-1;grid-template-columns:auto 1fr}#numbersList select{width:100%;min-width:0}#numbersPause #numbersBox{padding-bottom:12px}
+/* above the hills, and above the test ride's buttons when those are on the left */ #corner{position:absolute;left:20px;bottom:74px;display:grid;grid-template-columns:repeat(2,auto);row-gap:6px}#hud.panelled #corner{bottom:180px}@media (max-width:1279px){#hud.panelled.guided #corner{visibility:hidden}}
+#numbersList{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 18px}#numbersList label{display:grid;grid-template-columns:1ch 1fr;gap:12px;align-items:center}#numbersList h4{grid-column:1/-1;margin:6px 0 0;font-size:14px}#numbersList select{width:100%;min-width:0}#numbersPause #numbersBox{padding-bottom:12px}
 .unit{font-size:16px;font-weight:400;letter-spacing:0;margin-left:6px;color:var(--dim)}
 #heartRow svg{width:.62em;height:.53em;margin-right:.2em;fill:#ff9d8a;shape-rendering:crispEdges}
 #knob{display:flex;align-items:center;gap:14px;background:var(--panel);padding:8px 16px;border-radius:4px}
@@ -104,7 +104,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{c
 @media (max-width:360px){#bar h1{font-size:22px}#bar .link{padding-left:6px;padding-right:6px}}
 @media (max-width:560px){.scroll{padding-left:20px;padding-right:20px}#bar{padding-left:20px;padding-right:12px}.foot{padding:12px 20px max(14px,env(safe-area-inset-bottom));gap:8px}#top>*{font-size:14px;padding-left:9px;padding-right:9px}
  /* the knob buttons: one low strip, so the road and rider stay in view */
- #dash{width:calc(100% - 24px);max-width:none}#nums>div{flex:1 0 auto;box-sizing:border-box;padding:2px 6px;min-width:76px}#hud:has(#sim:not([hidden])) #corner{bottom:124px}#sim{left:16px;display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}#sim button{padding:2px 4px;font-size:13px;line-height:1.2;white-space:normal}}
+ #dash{width:calc(100% - 24px);max-width:none}#nums>div{flex:1 0 auto;box-sizing:border-box;padding:2px 6px;min-width:76px}#hud:has(#sim:not([hidden])) #corner{bottom:124px}#corner>div{padding:0 5px;min-width:50px}#corner b{font-size:22px}#sim{left:16px;display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}#sim button{padding:2px 4px;font-size:13px;line-height:1.2;white-space:normal}}
 @media (max-height:560px){#sim{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}#sim button{padding:2px 4px;font-size:13px;line-height:1.2;white-space:normal}#menu{overflow-y:auto;display:block}.screen{display:block}.scroll{overflow:visible}}
 </style>
 </head>
@@ -124,7 +124,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{c
   </section>
   <p id="toast" role="status"></p>
   </div>
-  <div id="corner" role="group" aria-label="Number at the bottom left"></div>
+  <div id="corner" role="group" aria-label="More numbers"></div>
   <p id="say" class="unseen" role="status"></p>
   <div id="sim" hidden><button data-turn="-1"><span>Knob −</span> <kbd aria-hidden="true">↓</kbd></button><button data-turn="1"><span>Knob +</span> <kbd aria-hidden="true">↑</kbd></button><button data-pace="-5" class="pace">Slower legs <kbd aria-hidden="true">←</kbd></button><button data-pace="5" class="pace">Faster legs <kbd aria-hidden="true">→</kbd></button></div>
   <section id="lab" aria-label="Test controls" hidden>
@@ -179,7 +179,7 @@ dl{display:grid;grid-template-columns:1fr auto;gap:8px 20px;margin:0 0 22px}dt{c
     <div id="effort"><label for="hills">How hard the hills feel</label><select id="hills"></select></div>
     <details id="works"><summary>What can I connect?</summary><ul><li>Bikes and trainers with Bluetooth, if they use the standard signal for fitness machines.</li><li>Power meters, and speed or cadence sensors. A bike that sends no power gets a rough guess.</li><li>Heart rate straps, armbands and many watches.</li></ul><p>ANT+ doesn't work in browsers. Many sensors send both ANT+ and Bluetooth.</p></details></section>
   <section id="zoneSet"><h3>You</h3><p class="hint">Heart rate and FTP are optional. Leave them empty if you don't know them.</p><div class="nums"><label for="mass">Your weight in kg</label><input id="mass" type="number" min="30" max="200" value="75"><label for="ftp">FTP: the most watts you can hold for an hour</label><input id="ftp" type="number" min="50" max="500" placeholder="none"><label for="maxHr">Highest heart rate, in beats a minute</label><input id="maxHr" type="number" min="120" max="220" placeholder="none"></div></section>
-  <section id="numbersSet"><h3>Numbers on screen</h3><div id="numbersBox"><p class="hint">1 to 8 are shown from left to right at the top while you ride. Heart rate appears once a monitor is connected.</p><div id="numbersList"></div><button type="button" class="link" id="usualNumbers" hidden>Go back to the usual numbers</button></div></section>
+  <section id="numbersSet"><h3>Numbers on screen</h3><div id="numbersBox"><p class="hint">Heart rate appears once a monitor is connected.</p><div id="numbersList"></div><button type="button" class="link" id="usualNumbers" hidden>Go back to the usual numbers</button></div></section>
   <section class="sound"><h3><label for="sound">Sound</label></h3><select id="sound"></select></section>
 </div></section>
 </main>

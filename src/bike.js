@@ -14,10 +14,11 @@ export const balanceOf = (bike, now = performance.now()) => (bike && bike.balanc
 export function takeBeats(from, now = performance.now()) { const all = from.beats.splice(0).filter(([at]) => now - at < 2500).map(([, ms]) => ms); return all.length ? all : null; } // each gap is handed out once; old ones, from a pause, are dropped
 // A few browsers have Bluetooth but no window to pick a device in. They say no at once, faster than anyone can
 export async function pick(options) {
-  const t = performance.now(); try { return await navigator.bluetooth.requestDevice(options); } catch (e) {
-    if (e.name !== 'NotFoundError' || performance.now() - t > 250) throw e; const off = (await navigator.bluetooth.getAvailability?.().catch(() => true)) === false;
+  let ticks = 0; const t = performance.now(), timer = setInterval(() => { ticks++; }, 25); // counts only while the page gets to run, so a busy computer isn't mistaken for a person
+  try { return await navigator.bluetooth.requestDevice(options); } catch (e) {
+    if (e.name !== 'NotFoundError' || ticks > 10 || performance.now() - t > 1500) throw e; const off = (await navigator.bluetooth.getAvailability?.().catch(() => true)) === false;
     throw Object.assign(new Error(off ? 'Bluetooth is off. Turn it on, then try again.' : `This browser can't show a list of Bluetooth devices. Open ${location.host} in Chrome or Edge instead.`), { name: 'NoList' });
-  }
+  } finally { clearInterval(timer); }
 }
 // ownMax: the highest level, if the bike says. feels: the level comes from the effort instead of a number. estimated: it doesn't send power, so that's a guess
 const base = () => ({ power: 0, cadence: 0, level: null, sendsLevel: false, sendsPower: false, ownMax: null, feels: false, estimated: false, heardAt: 0, wheelSpeed: null, max: 11, at: 0, name: '', connected: true, ...pulse(), ...balance() });

@@ -48,7 +48,7 @@ test('a heart rate monitor is shown, recorded, exported and kept for the next ri
   await page.getByRole('button', { name: 'Back to menu' }).click(); await page.goto('/#connect'); await page.locator('#heartGo').click(); await expect(page.locator('#heartState')).toContainText('Optional');
 });
 test('changing your mind about the monitor offers every device', async ({ page }) => {
-  await page.addInitScript(noBike, 500); await page.goto('/'); await page.getByRole('button', { name: 'Connect', exact: true }).click(); await expect(page.locator('#heartState')).toHaveText('No monitor chosen.'); await expect(page.locator('#heartAll')).toBeVisible();
+  await page.addInitScript(noBike, 2000); await page.goto('/'); await page.getByRole('button', { name: 'Connect', exact: true }).click(); await expect(page.locator('#heartState')).toHaveText('No monitor chosen.'); await expect(page.locator('#heartAll')).toBeVisible();
 });
 
 test('watch owners get steps for their make, and a watch that is not sharing says so', async ({ page }) => {

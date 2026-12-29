@@ -26,9 +26,9 @@ export function period(range, rides, now) {
 }
 export const stressOf = (r, ftp) => r.totals.tss ?? stress(r.totals.time, r.totals.np ?? null, ftp); // rides from before the FTP was set use today's
 export function sums(rides, ftp = null) {
-  const s = { rides: rides.length, distance: 0, time: 0, up: 0, kcal: 0, tss: null, matched: 0 };
-  for (const r of rides) { const t = r.totals, load = stressOf(r, ftp); s.distance += t.distance; s.time += t.time; s.up += t.up; s.kcal += t.joules / 1000; s.matched += t.matched || 0; if (load !== null) s.tss = (s.tss ?? 0) + load; }
-  return { ...s, match: s.distance > 1 ? s.matched / s.distance : null };
+  const s = { rides: rides.length, distance: 0, time: 0, up: 0, kcal: 0, tss: null, matched: 0 }; let asked = 0; // the distance on roads that ask for a level. A free ride doesn't
+  for (const r of rides) { const t = r.totals, load = stressOf(r, ftp); s.distance += t.distance; s.time += t.time; s.up += t.up; s.kcal += t.joules / 1000; if (t.matched != null) { s.matched += t.matched; asked += t.distance; } if (load !== null) s.tss = (s.tss ?? 0) + load; }
+  return { ...s, match: asked > 1 ? s.matched / asked : null };
 }
 export function overview(rides, range, now, ftp = null) {
   const p = period(range, rides, now), inside = within(rides, p.start, p.end), old = p.before && within(rides, ...p.before);

@@ -26,3 +26,4 @@ test('records name their ride, and rides without bests don\'t break them', () =>
   assert.equal(guessFtp([ride(1, { guessed: true }, bests(400)), b], NOW), 171, 'guessed power is no record'); assert.equal(guessFtp([a, b], NOW), 190); assert.equal(guessFtp([ride(200, {}, bests(400)), b], NOW), 171, 'only the last three months'); assert.equal(guessFtp([ride(1)], NOW), null); assert.equal(records([]).distance, null);
 });
 test('time in zones adds up over rides that have it', () => { assert.deepEqual(zoneTime([ride(1, { powerZones: [1, 2, 3] }), ride(2), ride(3, { powerZones: [1, 0, 1] })], 'powerZones'), [2, 2, 4]); assert.equal(zoneTime([ride(1)], 'heartZones'), null); });
+test('a free ride, which asks for nothing, doesn\'t change how well you matched the land', () => { const s = overview([ride(1), ride(2, { matched: null, distance: 90000 })], 'all', NOW); assert.equal(s.total?.match ?? s.totals?.match ?? s.now?.match, 0.8); });

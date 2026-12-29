@@ -39,10 +39,10 @@ test('pausing puts the ride display away, and going on brings it back', async ({
   await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'End test ride' }).click(); await expect(page.getByRole('dialog', { name: 'Ride ended' })).toBeVisible(); await expect(page.locator('#hud')).toBeHidden();
   await page.getByRole('button', { name: 'Back to menu' }).click(); await page.goto('/#ride'); await page.locator('#simulate').click(); await expect(page.locator('#hud')).toBeVisible(); await page.getByRole('button', { name: 'Knob +' }).click();
 });
-test('every way to start a ride is in view without scrolling', async ({ page, browserName }) => {
-  await page.goto('/');
-  for (const [width, height] of [[1280, 800], [1280, 700], [1024, 768], [390, 844]]) { await page.setViewportSize({ width, height }); for (const id of ['connectBike', 'connectAll', 'noBike', ...(browserName === 'webkit' ? ['msg'] : [])]) await expect(page.locator(`#${id}`), `${id} at ${width}x${height}`).toBeInViewport({ ratio: 1 }); }
-  if (browserName === 'webkit') await expect(page.locator('#msg')).toContainText('Chrome or Edge');
+test('every way to start a ride is in view without scrolling', async ({ page }) => {
+  const sizes = [[1280, 800], [1280, 700], [1024, 768], [390, 844]], seen = async (ids) => { for (const [width, height] of sizes) { await page.setViewportSize({ width, height }); for (const id of ids) await expect(page.locator(`#${id}`), `${id} at ${width}x${height}`).toBeInViewport({ ratio: 1 }); } };
+  await page.addInitScript(() => Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: location.protocol === 'http:' && sessionStorage.without ? undefined : {} })); await page.goto('/'); await seen(['connectBike', 'connectAll', 'noBike']);
+  await page.evaluate(() => { sessionStorage.without = '1'; }); await page.reload(); await expect(page.locator('#connectBike')).toBeHidden(); await expect(page.locator('#help')).toContainText('Chrome'); await seen(['noBike']);
   await page.click('#noBike'); for (const [width, height] of [[1280, 700], [390, 844], [375, 667]]) { await page.setViewportSize({ width, height }); await expect(page.locator('#start')).toBeInViewport({ ratio: 1 }); }
 });
 test('the rider stands clear of the menu, and in the middle once riding', async ({ page }) => {

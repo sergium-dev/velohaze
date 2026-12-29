@@ -3,6 +3,8 @@ import { test as base, expect } from '@playwright/test';
 export const test = base.extend({ page: async ({ page }, use) => { const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); await use(page); expect(errors, 'errors on the page').toEqual([]); } });
 export { expect };
 export const state = (page) => page.evaluate(() => { const { st, bike, lab } = window.velohaze; return { s: st.s, v: st.v, flow: st.flow, level: bike?.level, power: bike?.power, cadence: bike?.cadence, writes: window.fakeBike?.writes, lab: { ...lab }, readings: window.velohaze.rec?.samples.length }; });
+// Types over what's in a number box, the way a person does. fill() adds to it instead when the tests drive an ordinary Firefox
+export const enter = async (box, value) => { await box.click(); await box.press('ControlOrMeta+a'); await box.pressSequentially(String(value)); };
 export const riding = (page) => expect.poll(async () => (await state(page)).v).toBeGreaterThan(1);
 export const readings = (page, n) => expect.poll(async () => (await state(page)).readings, { timeout: 20_000 }).toBeGreaterThanOrEqual(n);
 export const stored = (page) => page.evaluate(() => new Promise((yes, no) => { const q = indexedDB.open('velohaze'); q.onerror = () => no(q.error); q.onsuccess = () => { const all = q.result.transaction('rides').objectStore('rides').getAll(); all.onsuccess = () => { q.result.close(); yes(all.result.length); }; }; }));

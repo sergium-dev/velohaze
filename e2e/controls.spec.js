@@ -1,4 +1,4 @@
-import { test, expect, state, gpx } from './helpers.js';
+import { test, expect, state, gpx, enter } from './helpers.js';
 const inPage = (page, f, arg) => page.evaluate(f, arg);
 
 test('dragging a slider takes over from the game, and Auto or Reset all hands it back', async ({ page }) => {
@@ -38,11 +38,11 @@ test('a test ride can be dragged along the hills, an ordinary one can not', asyn
   await page.goto('/?test&ride=valley'); const s = await drag(); expect(s).toBeGreaterThan(19500); expect(s).toBeLessThan(20500); await page.goto('/?ride=valley#ride'); await page.locator('#simulate').click(); expect(await drag()).toBeLessThan(100);
 });
 test('a climb level below the flat one is pointed out', async ({ page }) => {
-  await page.goto('/#settings'); await page.getByLabel('Hard but doable on a climb').fill('3'); await expect(page.locator('#knobMsg')).toContainText('higher than 4, so rides will use 5'); await expect(page.locator('#climb')).toHaveAttribute('aria-invalid', 'true'); await page.getByLabel('Hard but doable on a climb').fill('9'); await expect(page.locator('#knobMsg')).toBeHidden();
+  await page.goto('/#settings'); await enter(page.getByLabel('Hard but doable on a climb'), '3'); await expect(page.locator('#knobMsg')).toContainText('higher than 4, so rides will use 5'); await expect(page.locator('#climb')).toHaveAttribute('aria-invalid', 'true'); await enter(page.getByLabel('Hard but doable on a climb'), '9'); await expect(page.locator('#knobMsg')).toBeHidden();
 });
 
 test('a test ride has a made-up heart rate that can be set, and its files can be downloaded', async ({ page }) => {
-  await page.goto('/#settings'); await page.getByLabel('Highest heart rate').fill('200'); await page.reload(); await expect(page.locator('#maxHr')).toHaveValue('200'); await page.goto('/?test');
+  await page.goto('/#settings'); await enter(page.getByLabel('Highest heart rate'), '200'); await page.reload(); await expect(page.locator('#maxHr')).toHaveValue('200'); await page.goto('/?test');
   await expect(page.locator('#bpm')).toHaveText(/^\d+$/); await page.getByRole('slider', { name: 'Heart rate' }).fill('185'); await expect(page.locator('#bpm')).toHaveText('185'); await expect(page.locator('#zone')).toHaveText('Z5');
   await page.getByRole('button', { name: '16×' }).click(); await expect.poll(async () => (await state(page)).readings, { timeout: 20_000 }).toBeGreaterThan(40); await page.locator('#pause').click(); await expect(page.locator('#stats2')).toContainText('Normalized power'); await expect(page.locator('#stats2')).toContainText('Left / right legs'); await page.getByRole('button', { name: 'End test ride' }).click();
   const wait = page.waitForEvent('download'); await page.getByText('Download this ride').click(); await page.locator('#done').getByRole('button', { name: 'Download CSV' }).click(); expect(await (await import('node:fs/promises')).readFile(await (await wait).path(), 'utf8')).toMatch(/,185,\d+(\.\d)?,\n/); await page.getByRole('button', { name: 'Back to menu' }).click(); await page.getByRole('button', { name: 'History' }).click(); await expect(page.locator('#histEmpty')).toBeVisible();

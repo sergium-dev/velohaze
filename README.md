@@ -10,7 +10,7 @@ No account, no subscription, no ads. Your rides stay on your own computer.
 
 ## Start riding
 
-**[Ride now in your browser](https://sergium-dev.github.io/velohaze/)**, with nothing to install. Use **Chrome or Edge** on a Mac or Windows computer with Bluetooth.
+**[Ride now in your browser](https://sergium-dev.github.io/velohaze/)**, with nothing to install. **Chrome or Edge** on a Mac or Windows computer with Bluetooth is easiest. [Other browsers](#other-browsers) work too, with something added first.
 
 1. **Connect your bike**, and a heart rate monitor if you have one. Pedal and you see your numbers. No bike? You can try it without one.
 2. **Choose your ride**: a road and, if you like, a workout.
@@ -18,7 +18,19 @@ No account, no subscription, no ads. Your rides stay on your own computer.
 
 Prefer to run your own copy? Install [Node](https://nodejs.org) 20 or newer, download this project, run `npm start` in its folder and open http://localhost:8421.
 
-**Safari, Firefox, iPhone and iPad** can't connect to Bluetooth bikes, but you can look around on a simulated one.
+### Other browsers
+
+The game runs in all of them. Only Bluetooth differs, and the app shows you the steps for the browser you're in.
+
+| Browser | To connect a bike or heart rate monitor |
+|---|---|
+| Chrome, Edge | Nothing to add on a Mac, Windows or Android |
+| Firefox on a computer | Add [WebBT](https://addons.mozilla.org/firefox/addon/webbt/) and its helper app, [WebBT Server](https://github.com/stevennyman/webbt/releases/latest) |
+| Safari on iPhone and iPad (iOS or iPadOS 18), or a Mac (macOS 26 and an Apple chip) | Add [beacio](https://apps.apple.com/app/id6761301368) from the App Store |
+| Brave | In `brave://flags`, set Web Bluetooth API to Enabled |
+| Chrome on Linux | In `chrome://flags`, set Experimental Web Platform features to Enabled |
+
+WebBT and beacio are free and made by other people, so check you're happy with them first. WebBT Server's installer isn't signed, so your computer will warn you. beacio tells its maker which websites you use it on. It says it doesn't send any Bluetooth data. **Neither has been tried with a real bike and Velohaze yet**, so [tell us how it goes](https://github.com/sergium-dev/velohaze/issues/new?template=bike.yml).
 
 ## Will my bike work?
 
@@ -36,7 +48,7 @@ It should, if it has Bluetooth and works with other cycling apps. But only a Bas
 
 ## While you ride
 
-While you ride, your numbers are at the top in the middle, with your knob under them: heart rate, pedalling speed, power and the distance left. Time, speed, slope and metres climbed are at the bottom left. Choose others, or change their order, under **Numbers on screen** in Settings or on the pause screen. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. The rider stands up on the pedals in a sprint and on climbs steeper than about 6%, and the bike rocks from side to side. Otherwise the view is still. A sprint is measured against your FTP, or your weight if you haven't set one. If your device is set to reduce motion, the rider stays seated. V switches between riding behind the rider and through their eyes, M mutes, and P or the space bar pauses.
+While you ride, your numbers are at the top in the middle, with your knob under them: heart rate, pedalling speed, power and the distance left. Time, speed, slope and metres climbed are at the bottom left. Choose others, or change their order, under **Numbers on screen** in Settings or on the pause screen. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. The rider stands up on the pedals in a sprint and on climbs steeper than about 6%, and the bike rocks from side to side. Otherwise the view is still. A sprint is measured against your FTP, or your weight if you haven't set one. If your device is set to reduce motion, the rider stays seated. V switches between riding behind the rider and through their eyes, M mutes, F or the button at the top fills the screen, and P or the space bar pauses. To see the time of day at the top left, tick **Time of day** under **Numbers on screen**.
 
 Without a bike: up and down arrows change the resistance, left and right change how fast you pedal, Esc pauses.
 
@@ -44,7 +56,7 @@ Without a bike: up and down arrows change the resistance, left and right change 
 
 The **Road** menu has:
 
-- **Free ride:** a road without an end, new every time. Stop whenever you like.
+- **Free ride:** a road without an end, new every time. You choose the resistance: nothing tells you to change it, and the haze lifts as you ride. Stop whenever you like.
 - **Set your distance:** type in the kilometres (up to 500) and the metres of climbing (up to 80 per km), and a road is made to match. **Show me another road** gives a different one with the same numbers.
 - **Stages:** three ready-made ones of 5, 40 and 300 km, with climbs of up to about 9%, 14% and 20%. The steepest parts are short.
 - **Your GPX routes:** files you add with **Add a GPX route**, or drop on the page.
@@ -78,7 +90,7 @@ Any device that sends the standard Bluetooth heart rate works. **Using a watch?*
 | --- | --- |
 | Bluetooth chest straps and armbands | Yes |
 | COROS, WHOOP, Pixel Watch 2 or newer, Fitbit Charge 6 | Yes, once you turn it on |
-| Garmin, Polar, Suunto, Amazfit | Depends on the model. Older Garmins only use ANT+, which browsers can't receive |
+| Garmin, Polar, Suunto, Amazfit | Depends on the model. A Garmin fēnix 6 Pro has been tried and works. Older Garmins only use ANT+, which browsers can't receive |
 | Apple Watch | Only with an app: HeartCast, or our own [Velohaze HR](companion/README.md), which you have to build yourself for now |
 | Samsung Galaxy Watch | Only with another maker's app, such as Heart for Bluetooth. [Ours is planned](companion/WEAR-OS.md) |
 

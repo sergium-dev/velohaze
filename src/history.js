@@ -1,5 +1,6 @@
 // The history page: totals, trends, zones, bests and every saved ride. The sums are in stats.js, the drawing in charts.js.
 import { listRides, loadSamples, deleteRide, saveBests } from './store.js';
+import { summary } from './metrics.js';
 import { BESTS, RANGES, bestsOf, overview, streak, condition, records, guessFtp, zoneTime, stressOf } from './stats.js';
 import { bars, lines, meters } from './charts.js';
 import { POWER, HR, HEIGHT } from './record.js';
@@ -15,7 +16,7 @@ const TREND = {
   speed: ['Average speed', (r) => (r.totals.time ? r.totals.distance / r.totals.time * 3.6 : null), (v) => `${num(v, 1)} km/h`, 'Hilly rides are slower, so compare the same route.', 0.1],
   hr: ['Average heart rate', (r) => r.totals.avgHr || null, (v) => `${num(v)} bpm`, 'A lower heart rate for the same power is a good sign.'],
   ef: ['Watts per heartbeat', (r) => (r.totals.avgHr > 0 && r.totals.np ? r.totals.np / r.totals.avgHr : null), (v) => num(v, 2), 'When this climbs over a few weeks, your endurance is improving.', 0.01],
-  match: ['Matched the land', (r) => (r.totals.distance > 1 ? r.totals.matched / r.totals.distance * 100 : null), (v) => `${num(v)}%`, 'How much of the way you matched the land, or your workout.'] };
+  match: ['Matched the land', (r) => (r.totals.distance > 1 && r.totals.matched != null ? r.totals.matched / r.totals.distance * 100 : null), (v) => `${num(v)}%`, 'How much of the way you matched the land, or your workout.'] };
 const POWERS = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'VO₂ max', 'Anaerobic', 'Sprint'], HEARTS = ['Very easy', 'Easy', 'Steady', 'Hard', 'Very hard'], EFFORT = ['5 seconds', '1 minute', '5 minutes', '20 minutes', '1 hour'];
 const some = (n, most) => { const step = Math.ceil(n / most); return Array.from({ length: Math.ceil(n / step) }, (_, i) => i * step); }; // evenly spread places for labels
 const wide = (box) => (box.clientWidth > 460 ? 6 : 4);
@@ -62,16 +63,16 @@ export function createHistory({ body, setFtp, openSettings, stats, steps, files,
     $('bests').replaceChildren(...rows.filter((r) => r[1]).map(([k, { value, ride }, f]) => { const r = el('tr'), go = el('button', 'link', date(at(ride), full)), th = el('th', '', k), td = el('td'); th.scope = 'row'; go.type = 'button'; go.setAttribute('aria-label', `Open the ride from ${go.textContent}`); go.onclick = () => goTo(ride.id); td.append(go); r.append(th, el('td', 'value', f(value)), td); return r; }));
   }
   const curve = (samples, k, smooth) => { const n = Math.min(240, samples.length), out = []; for (let i = 0; i < n; i++) { const a = Math.floor(i * samples.length / n), b = Math.max(a + 1, Math.floor((i + 1) * samples.length / n)), part = samples.slice(Math.max(0, a - smooth), b).map((s) => s[k]).filter((v) => v !== null && v !== undefined); out.push(part.length ? part.reduce((x, y) => x + y, 0) / part.length : null); } return out; };
-  async function curves(r, box) {
-    let s; try { s = await loadSamples(r.id); } catch { return; } if (s.length < 30) return; const n = Math.min(240, s.length), xs = Array.from({ length: n }, (_, i) => i / (n - 1)), when = (i) => Math.floor(i * s.length / n), clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  async function curves(r, box, seen) {
+    let s; try { s = await loadSamples(r.id); } catch { return; } seen(s); if (s.length < 30) return; const n = Math.min(240, s.length), xs = Array.from({ length: n }, (_, i) => i / (n - 1)), when = (i) => Math.floor(i * s.length / n), clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
     for (const [text, k, unit, smooth, zero] of [['Power', POWER, 'W', 5, true], ['Heart rate', HR, 'bpm', 0, false], ['Height', HEIGHT, 'm', 0, false]]) { const v = curve(s, k, smooth); if (v.every((x) => x === null)) continue; const hold = el('div'); box.append(el('h4', '', text), hold);
       lines(hold, { lines: [{ values: v, cls: 'fit' }], xs, zero, grain: 1, axis: (y) => `${num(y)} ${unit}`, title: `${text} during the ride`, heads: ['Time', text], labels: [0, 0.5, 1].map((x) => [x, (s.length < 600 ? clock : hours)(x * s.length)]), say: (i) => [clock(when(i)), [text, v[i] === null ? 'none' : `${num(v[i])} ${unit}`]] }); }
   }
   function item(r) {
-    const d = el('details'), sum = el('summary'), dl = el('dl'), row = el('div', 'go'), del = el('button', '', 'Delete'), graph = el('div', 'curves'), load = stressOf(r, body().ftp); d.dataset.ride = r.id; sum.append(el('b', '', at(r).toLocaleString([], { ...full, hour: '2-digit', minute: '2-digit' })), el('span', '', name(r))); stats(dl, r.totals.tss == null && load !== null ? { ...r.totals, workout: r.workout, tss: load, if: r.totals.np / body().ftp } : { ...r.totals, workout: r.workout });
+    const d = el('details'), sum = el('summary'), dl = el('dl'), row = el('div', 'go'), del = el('button', '', 'Delete'), graph = el('div', 'curves'), load = stressOf(r, body().ftp); d.dataset.ride = r.id; sum.append(el('b', '', at(r).toLocaleString([], { ...full, hour: '2-digit', minute: '2-digit' })), el('span', '', name(r))); const totals = { ...r.totals, workout: r.workout, ...(r.totals.tss == null && load !== null ? { tss: load, if: r.totals.np / body().ftp } : {}) }; stats(dl, totals);
     del.type = 'button'; del.onblur = () => { del.textContent = 'Delete'; };
     del.onclick = async () => { if (del.textContent === 'Delete') { del.textContent = 'Delete for good?'; return; } try { await deleteRide(r.id); rides = rides.filter((x) => x !== r); draw(); say('Ride deleted.'); $('ridesTitle').focus(); } catch (e) { say(`Couldn't delete the ride: ${e.message}`); } };
-    d.ontoggle = () => { if (d.open && !graph.dataset.done) { graph.dataset.done = 1; curves(r, graph); } }; row.append(...files(async () => ({ ...r, samples: await loadSamples(r.id) }), $('rideMsg')), del); const inside = el('div', 'inside'); inside.append(dl, graph); d.append(sum, inside); const by = steps(r.workout); if (by) d.append(by); d.append(row); return d;
+    d.ontoggle = () => { if (d.open && !graph.dataset.done) { graph.dataset.done = 1; curves(r, graph, (s) => { if (totals.avgCad === undefined) { const { avgCad, maxCad } = summary(s); stats(dl, { ...totals, avgCad, maxCad }); } }); } }; /* rides from before cadence was kept with the totals */ row.append(...files(async () => ({ ...r, samples: await loadSamples(r.id) }), $('rideMsg')), del); const inside = el('div', 'inside'); inside.append(dl, graph); d.append(sum, inside); const by = steps(r.workout); if (by) d.append(by); d.append(row); return d;
   }
   function list() { const have = new Map([...$('rideList').children].map((d) => [d.dataset.ride, d])); $('rideList').replaceChildren(...view.rides.slice(0, shown).map((r) => have.get(r.id) || item(r))); $('moreRides').hidden = view.rides.length <= shown; $('moreRides').textContent = `Show ${Math.min(PAGE, view.rides.length - shown)} more`; }
   function goTo(id) { const i = view.rides.findIndex((r) => r.id === id); if (i < 0) return; if (i >= shown) { shown = i + 1; list(); } const d = $('rideList').children[i]; d.open = true; d.scrollIntoView({ block: 'start' }); d.firstChild.focus({ preventScroll: true }); }

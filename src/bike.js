@@ -1,6 +1,7 @@
 // Bikes (a real one over Bluetooth, or a simulated one) and heart rate monitors. Nothing is ever written to any of them.
 import { short, indoorBike, cyclingPower, speedCadence, perMinute, heartRate, battery } from './decode.js';
 import { clamp, notch, torqueAt } from './world.js';
+import { plainError } from './browsers.js';
 const uuid = (h) => `0000${h}-0000-1000-8000-00805f9b34fb`;
 const FRESH = 5000, BEAT = 12000; // ms a reading stays good. After that it is better to show nothing than a frozen number. Some watches only send a heart rate every few seconds
 const pulse = () => ({ heartRate: null, heartAt: -1e9, beats: [], battery: null }), balance = () => ({ balance: null, balanceAt: -1e9 });
@@ -15,9 +16,9 @@ export function takeBeats(from, now = performance.now()) { const all = from.beat
 // A few browsers have Bluetooth but no window to pick a device in. They say no at once, faster than anyone can
 export async function pick(options) {
   let ticks = 0; const t = performance.now(), timer = setInterval(() => { ticks++; }, 25); // counts only while the page gets to run, so a busy computer isn't mistaken for a person
-  try { return await navigator.bluetooth.requestDevice(options); } catch (e) {
-    if (e.name !== 'NotFoundError' || ticks > 10 || performance.now() - t > 1500) throw e; const off = (await navigator.bluetooth.getAvailability?.().catch(() => true)) === false;
-    throw Object.assign(new Error(off ? 'Bluetooth is off. Turn it on, then try again.' : `This browser can't show a list of Bluetooth devices. Open ${location.host || 'this file'} in Chrome or Edge instead.`), { name: 'NoList' });
+  try { return await navigator.bluetooth.requestDevice(options); } catch (raw) {
+    const e = plainError(raw); if (e.name !== 'NotFoundError' || e.chosen === false || ticks > 10 || performance.now() - t > 1500) throw e; const off = (await navigator.bluetooth.getAvailability?.().catch(() => true)) === false;
+    throw Object.assign(new Error(off ? 'Bluetooth is off. Turn it on, then try again.' : `This browser can't show a list of Bluetooth devices. Open ${location.host || 'this file'} in Chrome or Edge instead.`), { name: off ? 'NotReady' : 'NoList', ready: true });
   } finally { clearInterval(timer); }
 }
 // ownMax: the highest level, if the bike says. feels: the level comes from the effort instead of a number. estimated: it doesn't send power, so that's a guess
@@ -75,7 +76,7 @@ export async function bluetoothBike(all, onStatus) {
     b.connected = true;
   }
   stay(dev, b, open, onStatus, () => { b.power = b.cadence = 0; });
-  try { await open(); } catch (e) { b.closed = true; dev.gatt.disconnect(); throw e; }
+  try { await open(); } catch (e) { b.closed = true; dev.gatt.disconnect(); throw plainError(e); }
   return b;
 }
 
@@ -94,6 +95,6 @@ export async function heartRateMonitor(all, onStatus, onChosen = () => {}) { // 
     if (!live) throw Object.assign(new Error(refused ? `${h.name} didn't accept the connection. Try again, and confirm on the watch if it asks.` : `${h.name} isn't sharing a heart rate yet.`), { notSharing: true }); h.connected = true;
   }
   stay(dev, h, open, onStatus, () => { h.heartRate = null; });
-  try { await open(); } catch (e) { h.closed = true; dev.gatt.disconnect(); throw e; }
+  try { await open(); } catch (e) { h.closed = true; dev.gatt.disconnect(); throw plainError(e); }
   return h;
 }

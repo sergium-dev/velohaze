@@ -50,6 +50,7 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage,
 - `src/audio.js`: plays the music, wind, rain, tyres, freewheel, birds and crickets, all synthesised
 - `src/bike.js`, `src/decode.js`: Bluetooth bikes, heart rate monitors and the simulated bike. Nothing is written to any of them.
 - `src/history.js`, `src/stats.js`, `src/charts.js`: the history page, its sums and its charts
+- `src/browsers.js`: what each browser needs before it can reach a bike, and what its errors mean
 - `src/watches.js`: the steps for each make of watch
 - `src/metrics.js`: zones, normalized power, intensity and training stress
 - `src/record.js`, `src/store.js`: one reading a second, saved every 5 seconds in the browser's own database
@@ -59,10 +60,10 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage,
 ## Tests
 
 - `npm test`: the rules, files, music and watch messages, in a few seconds.
-- `npm run test:browser`: real rides in Chromium and WebKit (the engine inside Safari), and at iPad size, including a stand-in heart rate strap, and a stand-in Bluetooth bike that replays messages from a real one. The first time, run `npm install` and then `npx playwright install chromium webkit`. Keep the computer awake while they run.
+- `npm run test:browser`: real rides in Chromium, Firefox and WebKit (the engine inside Safari), and at iPad size, including a stand-in heart rate strap, and a stand-in Bluetooth bike that replays messages from a real one. The first time, run `npm install` and then `npx playwright install chromium firefox webkit`. Keep the computer awake while they run.
 
 They can't tell you how a real bike, a real heart rate monitor, a real iPad or the music feels.
 
 ## Making a release
 
-`npm run pack` puts the whole app in one file, `dist/velohaze.html`. Try it with a real bike before attaching it to a release: Bluetooth from that file hasn't been tested yet.
+`npm run pack` puts the whole app in one file, `dist/velohaze.html`. Try it with a real bike in Chrome before attaching it to a release. The add-ons for Firefox and Safari don't work on a file, so the app sends those riders to the website.

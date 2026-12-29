@@ -1,7 +1,7 @@
 // Small charts made of plain HTML and SVG. They stretch with the page. Each has a tooltip (mouse, touch or arrow keys) and a table for screen readers.
 const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== '') e.textContent = text; return e; };
-export function ticks(lo, hi) { // round numbers from at or below lo to at or above hi, three or four steps apart
-  if (!(hi > lo)) hi = lo + 1; const raw = (hi - lo) / 3, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].find((x) => x * p >= raw * 0.999) * p, from = Math.floor(lo / step + 1e-9), to = Math.ceil(hi / step - 1e-9);
+export function ticks(lo, hi, grain = 0) { // round numbers from at or below lo to at or above hi, three or four steps apart. grain: the smallest step the labels can show, so none repeats or is rounded
+  if (!(hi > lo)) hi = lo + 1; const raw = (hi - lo) / 3, p = 10 ** Math.floor(Math.log10(raw)), fits = (s) => !grain || Math.abs(s / grain - Math.round(s / grain)) < 1e-6, step = [1, 2, 2.5, 5, 10].map((x) => x * p).find((s) => s >= raw * 0.999 && s >= grain * 0.999 && fits(s)) ?? grain, from = Math.floor(lo / step + 1e-9), to = Math.ceil(hi / step - 1e-9);
   return Array.from({ length: to - from + 1 }, (_, i) => +((from + i) * step).toPrecision(10));
 }
 // n places along x (each 0 to 1); say(i) gives the tooltip as [title, [name, value], ...]; labels are [x, text]; pick(i) is called on a click
@@ -19,13 +19,13 @@ function frame(box, { n, x, scale, axis, labels, say, title, heads, pick }) {
   const table = el('table', 'unseen'), row = (cells, tag) => { const r = el('tr'); r.append(...cells.map((c) => el(tag, '', c))); return r; }; table.append(el('caption', '', title), row(heads, 'th')); for (let i = 0; i < n; i++) { const [head, ...rows] = say(i); table.append(row([head, ...rows.map((r) => r[1])], 'td')); }
   area.append(line, tip); chart.append(area); if (n <= 400) { const hide = el('div', 'unseen'); hide.append(table); chart.append(hide); } box.replaceChildren(chart); return { area, y };
 }
-export function bars(box, { values, ...how }) {
-  const n = values.length, x = (i) => (i + 0.5) / n, { area, y } = frame(box, { ...how, n, x, scale: ticks(0, Math.max(...values)), labels: how.labels.map(([i, t]) => [x(i), t]) });
+export function bars(box, { values, grain, ...how }) {
+  const n = values.length, x = (i) => (i + 0.5) / n, { area, y } = frame(box, { ...how, n, x, scale: ticks(0, Math.max(...values), grain), labels: how.labels.map(([i, t]) => [x(i), t]) });
   const cols = el('div', 'cols'); values.forEach((v, i) => { const b = el('i'); b.dataset.i = i; b.style.height = v > 0 ? `max(3px,${y(v)}%)` : '0'; cols.append(b); }); area.prepend(cols);
 }
 // lines: [{ values, cls }], a missing value (null) leaves a gap. xs: where each value sits, 0 to 1
-export function lines(box, { lines: all, xs, dots, zero, ...how }) {
-  const every = all.flatMap((l) => l.values.filter((v) => v !== null)), hi = every.reduce((a, b) => Math.max(a, b), -Infinity), lo = zero ? 0 : every.reduce((a, b) => Math.min(a, b), Infinity), { area, y } = frame(box, { ...how, n: xs.length, x: (i) => xs[i], scale: ticks(lo === hi ? lo * 0.9 : lo, hi) });
+export function lines(box, { lines: all, xs, dots, zero, grain, ...how }) {
+  const every = all.flatMap((l) => l.values.filter((v) => v !== null)), hi = every.reduce((a, b) => Math.max(a, b), -Infinity), lo = zero ? 0 : every.reduce((a, b) => Math.min(a, b), Infinity), { area, y } = frame(box, { ...how, n: xs.length, x: (i) => xs[i], scale: ticks(lo === hi ? lo * 0.9 : lo, hi, grain) });
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
   for (const { values, cls = '' } of all) { let d = '', on = false; values.forEach((v, i) => { if (v === null) { on = false; return; } d += `${on ? 'L' : 'M'}${(xs[i] * 100).toFixed(2)} ${(100 - y(v)).toFixed(2)}`; on = true; }); const p = document.createElementNS(svg.namespaceURI, 'path'); p.setAttribute('d', d); p.setAttribute('class', cls); svg.append(p); }
   area.prepend(svg); if (dots) for (const { values, cls = '' } of all) values.forEach((v, i) => { if (v === null) return; const s = el('i', `dot ${cls}`); s.dataset.i = i; s.style.left = `${xs[i] * 100}%`; s.style.bottom = `${y(v)}%`; area.append(s); });

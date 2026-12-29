@@ -41,3 +41,18 @@ test('missing numbers lead to Settings, and Back leads to the history again', as
   await expect(page.locator('#ftp')).toBeFocused(); await expect(page.locator('#history')).toBeHidden(); await page.locator('#settings .back').click(); await expect(page.locator('#histTitle')).toBeVisible();
   await page.getByRole('button', { name: 'Back to menu' }).click(); await expect(page.locator('#connect')).toBeVisible(); await expect(page.locator('#toHistory')).toBeFocused();
 });
+
+test('a very short first ride gets charts without repeated labels', async ({ page }) => {
+  await page.goto('/'); await add(page, [[0, 0.6, 60]]); await page.getByRole('button', { name: 'History' }).click(); await page.locator('#rideList summary').first().click(); await expect(page.locator('.curves .area')).toHaveCount(3);
+  for (const what of ['distance', 'time', 'up']) { await page.locator('#volume').selectOption(what); const twice = await page.evaluate(() => [...document.querySelectorAll('#history .area')].flatMap((a) => ['.rule', '.when'].map((q) => [...a.querySelectorAll(q)].map((x) => x.textContent))).filter((l) => new Set(l).size < l.length)); expect(twice, what).toEqual([]); }
+});
+
+test('the history page says why heart rate choices are off', async ({ page }) => {
+  await page.goto('/'); await add(page, [[0, 10, 100]]); await page.evaluate(async () => { const { listRides, loadSamples, saveRide } = await import('/src/store.js'); const [r] = await listRides(), s = await loadSamples(r.id); await saveRide({ ...r, totals: { ...r.totals, avgHr: null, maxHr: null } }, s); });
+  await page.getByRole('button', { name: 'History' }).click(); await expect(page.locator('#trend option[value=hr]')).toBeDisabled(); await expect(page.locator('#trendHint')).toContainText('need a ride with a heart rate monitor');
+});
+
+test('dates under the charts still fit after the window gets narrow', async ({ page }) => {
+  await page.goto('/'); await add(page, [[0, 10, 100], [50, 10, 100]]); await page.getByRole('button', { name: 'History' }).click(); await expect(page.locator('#volumeChart .when').first()).toBeVisible(); await page.setViewportSize({ width: 390, height: 844 });
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('#histBody .area')].filter((a) => { const r = [...a.querySelectorAll('.when')].map((x) => x.getBoundingClientRect()); return r.some((x, i) => i && x.left < r[i - 1].right + 6); }).length)).toBe(0);
+});

@@ -58,7 +58,7 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage,
 
 ## Tests
 
-- `npm test`: the rules, files and music, in about a second.
+- `npm test`: the rules, files, music and watch messages, in a few seconds.
 - `npm run test:browser`: real rides in Chromium and WebKit (the engine inside Safari), and at iPad size, including a stand-in heart rate strap, and a stand-in Bluetooth bike that replays messages from a real one. The first time, run `npm install` and then `npx playwright install chromium webkit`. Keep the computer awake while they run.
 
 They can't tell you how a real bike, a real heart rate monitor, a real iPad or the music feels.

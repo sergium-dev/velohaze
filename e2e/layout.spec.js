@@ -69,3 +69,7 @@ test('bikes with many levels keep the knob box small', async ({ page }) => {
     const [k, c] = await page.evaluate(() => ['knob', 'cells'].map((id) => document.getElementById(id)).map((e) => ({ w: e.offsetWidth, over: e.scrollWidth - e.clientWidth }))); expect(k.w).toBeLessThanOrEqual(480); expect(k.over).toBeLessThanOrEqual(0); expect(c.over).toBeLessThanOrEqual(5); }
   await expect.poll(() => page.locator('#cells i.on').evaluate((e) => e.style.width)).toBe('50%');
 });
+
+test('menus are big enough to tap and show one arrow', async ({ page }) => {
+  for (const [where, ids] of [['ride', ['road', 'plan']], ['settings', ['trainer', 'sound']]]) { await page.goto(`/#${where}`); await page.reload(); for (const id of ids) { const m = page.locator(`#${id}`); expect((await m.boundingBox()).height, id).toBeGreaterThanOrEqual(43.5); expect((await m.boundingBox()).height, id).toBeLessThan(50); await expect(m).toHaveCSS('appearance', 'none'); await expect(m).toHaveCSS('background-image', /svg/); } }
+});

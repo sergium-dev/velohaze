@@ -6,7 +6,7 @@ test('a GPX route is added, ridden, kept after a reload and removed', async ({ p
   await expect(page.locator('#road option:checked')).toHaveText('Col du Test, 3 km'); await page.locator('#simulate').click(); await riding(page); await expect(page.locator('#total')).toHaveText('of 3 km');
   await page.reload(); await expect(page.locator('#road option:checked')).toHaveText('Col du Test, 3 km');
   await page.getByRole('button', { name: 'Delete Col du Test' }).click(); await page.getByRole('button', { name: 'Sure? Press again to delete Col du Test' }).click(); await expect(page.locator('#gpxMsg')).toContainText('Col du Test deleted');
-  await page.reload(); await expect(page.locator('#road option')).toHaveCount(5);
+  await page.reload(); await expect(page.locator('#road option')).toHaveCount(6);
 });
 
 test('a GPX file can be dropped on the page', async ({ page }) => {
@@ -36,4 +36,9 @@ test('a route saved before villages were known says how to get them', async ({ p
   await page.evaluate(() => new Promise((ok, no) => { const q = indexedDB.open('velohaze'); q.onerror = no; q.onsuccess = () => { const tx = q.result.transaction('routes', 'readwrite'), all = tx.objectStore('routes'); all.getAll().onsuccess = (e) => { for (const r of e.target.result) { delete r.track.fixes; all.put(r); } }; tx.oncomplete = () => { q.result.close(); ok(); }; }; }));
   await page.reload(); await page.locator('#road').selectOption({ label: 'Loire, 3.8 km' }); await expect(page.locator('#roadAbout')).toContainText('Add the file again'); expect(await page.evaluate(() => !!window.velohaze.route.near)).toBe(false);
   await page.locator('#gpx').setInputFiles([amboise]); await expect.poll(() => page.evaluate(() => !!window.velohaze.route.near)).toBe(true); await expect(page.locator('#roadAbout')).not.toContainText('Add the file again'); await page.reload(); await page.locator('#road').selectOption({ label: 'Loire, 3.8 km' }); await expect.poll(() => page.evaluate(() => !!window.velohaze.route.near)).toBe(true);
+});
+test('a route and a workout file can be added from their lists', async ({ page }) => {
+  await page.goto('/#ride'); const road = page.getByLabel('Road', { exact: true }); await expect(page.locator('#addGpx')).toBeHidden();
+  const add = async (list, button, name) => { const open = page.waitForEvent('filechooser'); await page.getByLabel(list, { exact: true }).selectOption('add'); if (await page.locator(button).isVisible()) await page.locator(button).click(); await (await open).setFiles([name]); }; // a list chosen by a script doesn't count as a press in every browser
+  await add('Road', '#addGpx', gpx('From the list')); await expect(road.locator('option:checked')).toHaveText('From the list, 3 km'); await road.selectOption('add'); await expect(road.locator('option:checked')).toHaveText('From the list, 3 km'); // closing the file window changes nothing
 });

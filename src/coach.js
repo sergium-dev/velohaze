@@ -1,5 +1,5 @@
 // Shows workouts: the list and preview in the menu, the panel while riding, and the results. The rules are in workout.js.
-import { advise, aim, describe, lengthOf, now, placed, stepName, tipAt } from './workout.js';
+import { advise, aim, describe, lengthOf, much, now, placed, stepName, tipAt } from './workout.js';
 const $ = (id) => document.getElementById(id), put = (e, v) => { if (e.textContent !== v) e.textContent = v; };
 const el = (tag, text = '', cls = '') => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
 const clock = (t) => { const s = Math.max(0, Math.ceil(t - 1e-6)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }, metres = (m) => (m < 1000 ? `${Math.ceil(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
@@ -21,19 +21,20 @@ export const stepList = (workout, ftp) => workout.steps.map((s) => { const [name
 // The panel while riding. `land` is what the ordinary game would say, for parts with no target.
 let shown = '', shownAt = 0;
 function gauge(box, a, b, mid, mine, side, unit) { // the band stays in the middle, so the job is always the same: bring the marker to the band
-  const at = (x) => Math.max(1, Math.min(99, 50 + (x - mid) / Math.max(mid, 1) * 100)), [aimAt, me, bar] = box.children, [band, mark] = bar.children; put(aimAt, `${a === b ? Math.round(mid) : `${a}–${b}`} ${unit}`); put(me, `you ${Math.round(mine)}`); box.className = side === 'ok' ? 'ok' : 'off';
+  const at = (x) => Math.max(1, Math.min(99, 50 + (x - mid) / Math.max(mid, 1) * 100)), [me, aimAt, bar] = box.children, [band, mark] = bar.children; put(me, String(Math.round(mine))); put(aimAt, `aim ${a === b ? Math.round(mid) : `${a}–${b}`} ${unit}`); box.className = side === 'ok' ? 'ok' : 'off';
   return { band(lo, hi) { band.style.left = `${at(lo)}%`; band.style.right = `${100 - at(hi)}%`; mark.style.left = `${at(mine)}%`; } };
 }
 export function showGuide(r, { level, cadence, land, trainer, t }) { // returns what a screen reader should hear
-  const c = now(r), box = $('guide'); if (!c) { box.className = 'over'; put($('gName'), 'Workout done'); put($('gLeft'), ''); put($('gTip'), ''); return 'Workout done'; }
-  const ad = advise(r, { level, cadence, trainer }), next = c.next && describe(c.next, r.ftp, r.scale), near = c.left !== null && c.left <= (c.unit === 's' ? 20 : 200), tip = near && next ? `Next: ${next[0]}, ${next[1]}, ${next[2]}` : tipAt(r); // what comes next is only news shortly before it does
+  const c = now(r), box = $('guide'); if (!c) { box.className = 'over'; put($('gName'), 'Workout done'); put($('gLeft'), ''); put($('gTip'), ''); put($('gHeart'), ''); return 'Workout done'; }
+  const ad = advise(r, { level, cadence, trainer }), next = c.next && describe(c.next, r.ftp, much(r)), near = c.left !== null && c.left <= (c.unit === 's' ? 20 : 200), tip = near && next ? `Next: ${next[0]}, ${next[1]}, ${next[2]}` : tipAt(r); // what comes next is only news shortly before it does
   box.className = c.step && c.target.cad && c.target.cad[1] <= 70 ? 'slow' : '';
   put($('gName'), c.step ? stepName(c.step, r.ftp) : 'Open road'); put($('gLeft'), c.left === null ? '' : c.unit === 's' ? clock(c.left) : metres(c.left));
+  { const p = r.aims; put($('gHeart'), !p ? '' : p.lo === null ? `Heart: keep under ${p.hi} bpm` : `Heart: aim ${p.lo}–${p.hi} bpm`); $('gHeart').className = p && r.high > 3 ? 'off' : ''; }
   const { lo, mid, hi, cad } = c.target || { lo: null, cad: null }; $('gPower').hidden = lo === null; $('gLegs').hidden = !cad; $('gauges').hidden = lo === null && !cad;
   if (lo !== null) gauge($('gPower'), mid, mid, mid, r.watts, ad.power, 'W').band(lo, hi); if (cad) gauge($('gLegs'), cad[0], cad[1], (cad[0] + cad[1]) / 2, r.rpm, ad.legs, 'rpm').band(cad[0], cad[1]);
   const free = c.free && !c.step?.open, say = free && r.began && cadence >= 5 ? land || ad.say || 'Ride as you like' : ad.say || 'Ride as you like'; if (say !== shown && (t - shownAt > 1200 || shown === '')) { shown = say; shownAt = t; } // held for a moment so it can be read
   put($('gSay'), shown); $('gSay').className = shown === 'On target' ? 'ok' : c.free ? '' : 'off'; put($('gTip'), tip);
-  return `${stepName(c.step || { name: 'Open road' }, r.ftp)}. ${c.step ? describe(c.step, r.ftp, r.scale).slice(1).join(', ') : ''}`;
+  return `${stepName(c.step || { name: 'Open road' }, r.ftp)}. ${c.step ? describe(c.step, r.ftp, much(r)).slice(1).join(', ') : ''}`;
 }
 export const freshGuide = () => { shown = ''; shownAt = 0; };
 

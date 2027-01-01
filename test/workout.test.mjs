@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { BUILT_IN, NO_FTP, aim, advise, describe, lengthOf, levelFor, newRun, now, outcome, ride, seek, skip, spent, step, tipAt } from '../src/workout.js';
+import { BUILT_IN, NO_FTP, aim, advise, describe, lengthOf, levelFor, listen, much, newRun, pulse, now, outcome, ride, seek, skip, spent, step, tipAt } from '../src/workout.js';
 import { TORQUE, simPower } from '../src/world.js'; import { simulatedBike } from '../src/bike.js';
 const W = (...steps) => ({ id: 'w', name: 'W', about: '', steps }), go = (r, secs, power, cadence, level = 6, dt = 0.1) => { let n = 0; for (let t = 0; t < secs - 1e-6; t += dt) n += ride(r, dt, { power, cadence, level, moving: true }); return n; };
 test('every built-in step can be held on a knob bike, whatever your FTP', () => {
@@ -33,4 +33,22 @@ test('a rider who follows the advice stays on target', () => {
 });
 test('steps laid out along the road begin and end where they should', () => {
   const r = newRun({ id: 'route', name: 'R', steps: [{ s: 100, end: 300, power: { from: 200, to: 200, unit: 'w' }, cad: null, name: 'Bridge', tips: [] }, { s: 500, end: 1000, secs: 20, power: null, cad: [50, 60], name: 'Hill', tips: [[0, 'Big gear']] }] }, 200), at = (s) => ride(r, 0.1, { s, power: 100, cadence: 80, level: 4, moving: true }); at(10); assert.deepEqual([now(r).step, Math.round(now(r).left), now(r).next.name], [null, 90, 'Bridge']); at(150); assert.deepEqual([now(r).step.name, Math.round(now(r).left)], ['Bridge', 150]); at(400); assert.deepEqual([now(r).step, Math.round(now(r).left)], [null, 100]); assert.equal(at(510), true); assert.equal(tipAt(r), 'Big gear'); go(r, 0, 0, 0); for (let i = 0; i < 210; i++) at(510 + i); assert.equal(r.done, true); assert.deepEqual(describe(r.workout.steps[0], 200), ['Bridge', '200 m', '200 W']);
+});
+test('the target keeps its width through a step, on lighter and heavier bikes', () => {
+  for (const heavy of [0.7, 1, 1.35]) for (const w of BUILT_IN) { const r = newRun(w, 180); let was = null; for (let t = 0, n = 0; !r.done && t < 4000; t += 0.1, n++) { const c = now(r), cad = c.target.cad, rpm = (cad ? (cad[0] + cad[1]) / 2 : 82) + 3 * Math.sin(n / 40), l = r.want || 4; const fresh = ride(r, 0.1, { power: TORQUE[l] * heavy * (1 + 0.06 * Math.sin(n / 13)) * rpm * 2 * Math.PI / 60, cadence: rpm, level: l, moving: true }), g = now(r)?.target; if (!g || g.mid === null) { was = null; continue; } const is = [g.lo / g.mid, g.hi / g.mid]; if (was && !fresh) assert.ok(Math.abs(is[0] - was[0]) < 0.03 && Math.abs(is[1] - was[1]) < 0.03, `${w.name} at ${Math.round(t)} s: ${was} to ${is}`); was = is; } }
+});
+const beats = (r, secs, bpm, watts = null) => { let n = 0; for (let t = 0; t < secs; t += 0.1) { const c = now(r); if (!c) break; ride(r, 0.1, { power: watts ?? c.target.mid ?? 100, cadence: 82, level: 5, moving: true }); n += Math.abs(listen(r, 0.1, bpm)); } return n; };
+test('a heart that is too fast makes the workout easier, down to half', () => {
+  const r = newRun(W(step(900, [0.45, 0.7], null, 'Warm-up')), 150, { maxHr: 180 }); assert.equal(beats(r, 25, 140), 0, 'not at once'); beats(r, 30, 140); assert.ok(much(r) < 1, String(much(r))); const mid = now(r).target.mid; assert.ok(mid < aim(r.workout.steps[0], now(r).u, 150).mid); beats(r, 800, 175); assert.equal(much(r), 0.5); assert.equal(advise(r, { level: 5, cadence: 82 }).say, 'Ease off and let your heart settle');
+});
+test('a slow heart makes it harder, but only while you do what is asked, and never by more than 15%', () => {
+  const r = newRun(W(step(1800, 0.9)), 200, { maxHr: 180 }); beats(r, 300, 120, 60); assert.equal(much(r), 1, 'not pedalling hard enough'); beats(r, 1400, 120); assert.ok(Math.abs(much(r) - 1.15) < 1e-9, String(much(r)));
+  const easy = newRun(W(step(900, 0.5)), 200, { maxHr: 180 }); beats(easy, 800, 70); assert.equal(much(easy), 1, 'an easy part stays easy');
+});
+test('without a heart rate, or with this switched off, the watts stay as written', () => {
+  const r = newRun(W(step(600, 0.9)), 200); beats(r, 500, null); assert.equal(much(r), 1); const off = newRun(W(step(600, 0.9)), 200, { byHeart: false }); beats(off, 500, 200); assert.equal(much(off), 1); assert.equal(off.aims, null);
+});
+test('after something hard, a heart gets time to come down', () => { const r = newRun(W(step(200, 1.1), step(300, 0.5)), 200, { maxHr: 185 }); beats(r, 200, 170); const was = much(r); beats(r, 120, 165); assert.equal(much(r), was); beats(r, 150, 165); assert.ok(much(r) < was); });
+test('each step has a heart rate that suits it', () => {
+  const r = newRun(W(step(60, 0.9)), 200, { maxHr: 200 }), all = [0.5, 0.65, 0.8, 0.9, 1.12].map((x) => pulse(r, step(60, x)).hi); assert.deepEqual(all, [...all].sort((a, b) => a - b)); assert.ok(all.at(-1) <= 194); assert.equal(pulse(r, step(60, 0.5)).lo, null); assert.equal(pulse(r, step(60, null)), null);
 });

@@ -125,17 +125,21 @@ This comes from the makers' help pages and other riders' reports. Of these watch
 
 Pick one from the **Workout** menu. While it runs, the workout decides how much resistance you need, instead of the land. The haze lifts while you are on target.
 
-On screen: the step and its countdown, your power and pedalling speed against the target, and what to do about it, such as "Turn up to 7 (+3), pedal slower". Short beeps count down the last three seconds. The strip at the bottom shows the whole workout. The next step is announced shortly before it starts. On the pause screen you can make the workout easier or harder, or skip a step. On a keyboard, E and H make it easier or harder by 5%, and N skips a step.
+On screen: the step and its countdown, your power and pedalling speed in big numbers against the target, and what to do about it, such as "Turn up to 7 (+3), pedal slower". Short beeps count down the last three seconds. The strip at the bottom shows the whole workout. The next step is announced shortly before it starts. On the pause screen you can make the workout easier or harder, or skip a step. On a keyboard, E and H make it easier or harder by 5%, and N skips a step.
 
 - **Ready-made:** high gear strength, fast legs, sweet spot, hard 3-minute efforts, 30 seconds on and off, easy endurance, and a 20-minute FTP test.
 - **Your own files:** `.zwo`, `.erg` and `.mrc`, which most training apps can export. FIT workout files can't be read yet.
 - **Inside a GPX file:** GPX has no standard for workouts, so two ways are supported: a whole `.zwo` workout inside the file's `<extensions>`, or marked places (waypoints) within 150 m of the route whose text says what to do. For example "High gear, 5 min at 60 rpm", "250 W for 800 m" or "Zone 4, 8 min". Each lasts as long as it says, or until the next one. In between, the land decides as usual.
 
-Targets are a share of your FTP. Until you set it under **Settings**, 150 W is assumed. The clock waits when you stop pedalling, and if the road is shorter than the workout, it starts again. Velohaze learns how heavy your bike's levels are from your own power and pedalling, so the advice gets better after the first minute. A knob moves in steps, so the closest level always counts as on target. Results are kept with the ride, step by step.
+**How hard it is** depends on you. Under **Settings**, enter your FTP, or choose your experience, biological sex and weight for a careful guess. With neither, 150 W is assumed.
+
+**Your heart has the last word.** With a heart rate monitor, each step has a heart rate to stay in. If yours is too high, the targets come down, 5 or 10% at a time. If it stays low while you do what is asked, they go up, by 15% at most. This goes by your highest heart rate, or a guess from your age. You can switch it off under **Settings**. It is a training aid, not medical advice.
+
+ The clock waits when you stop pedalling, and if the road is shorter than the workout, it starts again. Velohaze learns how heavy your bike's levels are from your own power and pedalling, so the advice gets better after the first minute. A knob moves in steps, so the closest level always counts as on target. Results are kept with the ride, step by step.
 
 ## Your own routes
 
-Choose **Add a GPX route** next to **Road**, or drop the file on the page. Both recorded rides and planned routes work.
+Choose **Add a GPX route** at the end of the **Road** list, or drop the file on the page. Both recorded rides and planned routes work.
 
 - Distance and hills follow the file. Heights are smoothed, because recorded ones jump about. On screen, steep roads look steeper than they are, so you can tell 5% from 15% at a glance. The numbers stay true.
 - Bends and hairpins follow the file, and the land takes its shape from the stretches of road around you. You brake for tight bends by yourself, as you would on a real descent.

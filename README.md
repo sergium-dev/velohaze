@@ -1,12 +1,20 @@
 # Velohaze
 
-**A free cycling game for the exercise bike you already have.** Ride through a misty, low-res world. Turn your resistance knob, or shift gears, to match the land and the haze lifts.
+**A free indoor cycling app for the exercise bike you already have.** Pedal, and you ride along a road through a low-res world, with the numbers that matter on screen.
+
+![Riding past pine trees in evening light. Pedalling speed, power and the distance left are at the top. Time, speed, slope and metres climbed are at the bottom left](docs/clear.png)
+
+- **Your numbers, live:** heart rate, cadence, power and the distance left are at the top of the screen. Time, speed, slope and climbing are at the bottom left. You choose which ones you see.
+- **A world that keeps changing:** hills, pine woods, autumn trees and open grassland, in sun, cloud, rain or snow. When it's night where you are, it's night on the road.
+- **Hills you can feel:** the app says when to turn your resistance up or down, or to shift gears, as the road climbs and falls. Get it right and the mist clears. Would you rather just ride? **Free ride** never asks.
+- **Every ride is kept:** see your history, fitness and best efforts, and download any ride as a FIT, TCX, GPX or CSV file.
 
 No account, no subscription, no ads. Your rides stay on your own computer.
 
-| Wrong level: the haze closes in | Right level: it lifts |
+| | |
 |---|---|
-| ![A cyclist on a misty road. A sign says to turn up to level 6](docs/haze.png) | ![The same road in clear evening light](docs/clear.png) |
+| ![Standing on the pedals on a steep climb between orange trees](docs/climb.png) | ![A fast descent in the afternoon](docs/noon.png) |
+| ![Riding at night with a headlight and fireflies](docs/night.png) | ![Riding through snow](docs/snow.png) |
 
 ## Start riding
 
@@ -41,14 +49,13 @@ It should, if it has Bluetooth and works with other cycling apps. But only a Bas
 | Basic-Fit bike with a numbered knob | Yes |
 | Yours? | [Tell us](https://github.com/sergium-dev/velohaze/issues/new?template=bike.yml) |
 
-| | |
-|---|---|
-| ![Standing on the pedals on a steep climb between orange trees](docs/climb.png) | ![A fast descent in the afternoon](docs/noon.png) |
-| ![Riding at night with a headlight and fireflies](docs/night.png) | ![Riding through snow](docs/snow.png) |
-
 ## While you ride
 
-While you ride, your numbers are at the top in the middle, with your knob under them: heart rate, pedalling speed, power and the distance left. Time, speed, slope and metres climbed are at the bottom left. Choose others, or change their order, under **Numbers on screen** in Settings or on the pause screen. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. The rider stands up on the pedals in a sprint and on climbs steeper than about 6%, and the bike rocks from side to side. Otherwise the view is still. A sprint is measured against your FTP, or your weight if you haven't set one. If your device is set to reduce motion, the rider stays seated. V switches between riding behind the rider and through their eyes, M mutes, F or the button at the top fills the screen, and P or the space bar pauses. To see the time of day at the top left, tick **Time of day** under **Numbers on screen**.
+Your numbers are at the top in the middle, with your knob under them: heart rate, pedalling speed, power and the distance left. Time, speed, slope and metres climbed are at the bottom left. Choose others, or change their order, under **Numbers on screen** in Settings or on the pause screen. Everything else is on the pause screen: sound, the view, heart rate, more numbers and the keyboard shortcuts. The rider stands up on the pedals in a sprint and on climbs steeper than about 6%, and the bike rocks from side to side. Otherwise the view is still. A sprint is measured against your FTP, or your weight if you haven't set one. If your device is set to reduce motion, the rider stays seated. V switches between riding behind the rider and through their eyes, M mutes, F or the button at the top fills the screen, and P or the space bar pauses. To see the time of day at the top left, tick **Time of day** under **Numbers on screen**.
+
+On most roads, the app also asks for a resistance level, or for harder or easier gears, to suit the slope. Mist closes in while you're off it and lifts once you match it:
+
+![A misty road. A sign says to turn up to level 6](docs/haze.png)
 
 Without a bike: up and down arrows change the resistance, left and right change how fast you pedal, Esc pauses.
 
@@ -94,7 +101,7 @@ Any device that sends the standard Bluetooth heart rate works. **Using a watch?*
 | Apple Watch | Only with an app: HeartCast, or our own [Velohaze HR](companion/README.md), which you have to build yourself for now |
 | Samsung Galaxy Watch | Only with another maker's app, such as Heart for Bluetooth. [Ours is planned](companion/WEAR-OS.md) |
 
-This comes from the makers' help pages and other riders' reports. None of these watches has been tested with Velohaze yet.
+This comes from the makers' help pages and other riders' reports. Of these watches, only the Garmin fēnix 6 Pro has been tried with Velohaze so far.
 
 - **While riding:** heart rate, and a warning when the monitor's battery is under 20%. Left and right balance, if your power meter says which leg is which, is on the pause screen under **More numbers**.
 - **Zones:** under **Settings**, enter your highest heart rate for zones 1 to 5, and your FTP for power zones, intensity and training stress.

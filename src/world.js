@@ -15,10 +15,10 @@ export function noise(x, y = 0) { // value noise, 0..1
   return mix(mix(hash(ix, iy), hash(ix + 1, iy), u), mix(hash(ix, iy + 1), hash(ix + 1, iy + 1), u), v);
 }
 
-export const ROUTES = {
-  first: { name: 'First light', km: 5, about: 'Gentle hills and one short, steep climb, about 15 minutes', up: 4, down: 4, seed: 11, ramps: { share: 0.3, from: 7, to: 10 } },
-  valley: { name: 'Long valley', km: 40, about: 'Rolling, with steep climbs of up to 14%', up: 6, down: 7, seed: 23, ramps: { share: 0.25, from: 8, to: 14 } },
-  stage: { name: 'Grand stage', km: 300, about: 'Mountain passes with stretches of up to 20%, and fast descents', up: 9, down: 14, seed: 42, mountains: true, ramps: { share: 0.2, from: 10, to: 20 } },
+export const ROUTES = { // villages: how far north the houses look, in degrees (see build.js)
+  first: { name: 'First light', km: 5, about: 'Gentle hills and one short, steep climb, about 15 minutes', up: 4, down: 4, seed: 11, villages: 50, ramps: { share: 0.3, from: 7, to: 10 } },
+  valley: { name: 'Long valley', km: 40, about: 'Rolling, with steep climbs of up to 14%', up: 6, down: 7, seed: 23, villages: 42, ramps: { share: 0.25, from: 8, to: 14 } },
+  stage: { name: 'Grand stage', km: 300, about: 'Mountain passes with stretches of up to 20%, and fast descents', up: 9, down: 14, seed: 42, villages: 46, mountains: true, ramps: { share: 0.2, from: 10, to: 20 } },
 };
 
 // Stretches of road, each with one gradient. Climbs are short because riders are slow on them.

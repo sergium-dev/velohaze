@@ -17,7 +17,7 @@ import { BUILT_IN, NO_FTP, guiding, lengthOf, newRun, now as nowOn, outcome, pla
 import { blocks, freshGuide, hills as drawHills, minutes, preview, showGuide, stepList, stepResults } from './coach.js';
 import { feel, guessTime, makeTrip, mostUp, nameOf, tidy, MOST } from './trip.js';
 import { STEEP, newLab, riderTurns, createLab, steepRoad } from './lab.js';
-import { namesOf, placesOf } from './near.js';
+import { inventPlaces, namesOf, placesOf } from './near.js';
 import { placeAlong, placeOfZone, snowOdds } from './climate.js';
 import { CORNER, NUMBERS, USUAL, setNumber, tidyNumbers } from './numbers.js';
 import { season, sunAt, hoursOf, lightFor, newWeather, settle, stepWeather, WEATHERS } from './sky.js';
@@ -78,7 +78,7 @@ function sayPlace() { // names of villages, passes and landmarks as you come to 
   const all = route.names; if (!all) return; if (route.named === null) { route.named = all.findIndex((x) => x[0] >= st.s - 1); if (route.named < 0) route.named = all.length; } let name = null; while (route.named < all.length && all[route.named][0] <= st.s) name = all[route.named++][1]; if (name) toast(name, 4000);
 }
 function reset(kind) {
-  if (route?.key !== keyOf(kind)) route = Object.assign(build(kind), { key: keyOf(kind) }); view.setRoute(route); if (route.real && !route.near) settlePlaces(route); route.named = null;
+  if (route?.key !== keyOf(kind)) route = Object.assign(build(kind), { key: keyOf(kind) }); if (ROUTES[kind].villages && !route.near) { route.near = inventPlaces(route, ROUTES[kind].villages); route.names = namesOf(route.near); } view.setRoute(route); if (route.real && !route.near) settlePlaces(route); route.named = null;
   cues = makeCues(route, wants());
   const from = placeOn(kind);
   st = { s: opts.has('at') ? clamp(Number(opts.get('at')) || 0, 0, route.length - 50) : from ? from.s : 0, before: from || nowhere(), v: 0, u: 1.1, lean: 0, crank: 0, time: 0, light: null, weather: null, flow: 0.15, cues, cueI: 0, f: newFlow(), ride: 0, joules: 0, up: 0, down: 0, start: 0, power: 0, shift: { x: 0, y: 0, z: 0 }, camera: newCamera(), pose: STILL };

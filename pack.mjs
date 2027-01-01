@@ -1,7 +1,7 @@
 // Puts the whole app in one file that opens with a double click: npm run pack makes dist/velohaze.html
 // To put it somewhere else: node pack.mjs path/to/file.html
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, resolve } from 'node:path'; import { fileURLToPath } from 'node:url';
-const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8'), LINK = /(\bfrom\s*|\bimport\s*)'\.\/([\w-]+\.js)'/g;
+const read = (name) => readFileSync(new URL(name, import.meta.url), 'utf8'), LINK = /(\bfrom\s*|\bimport\s*\(?)'\.\/([\w-]+\.js)'/g;
 const order = [], code = {}, busy = new Set();
 function add(name) { // what a file needs goes before the file itself
   if (code[name] !== undefined) return; if (busy.has(name)) throw new Error(`${name} needs itself, through another file`);

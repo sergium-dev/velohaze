@@ -48,13 +48,13 @@ export function along(spots, parts) {
 
 // Cleans the points and lays them out by distance: { d, ele, turn } where turn is the unwrapped compass heading leaving each point.
 export function layOut(parts) {
-  const d = [0], ele = [], turn = [], spots = [], spot = (x) => { if (!spots.length || total - spots.at(-1)[0] > 5000) spots.push([Math.round(total), +x[0].toFixed(1), +x[1].toFixed(1)]); }; let last = null, total = 0, lift = 0, heading = null, skipped = 0, height = null;
+  const d = [0], ele = [], turn = [], spots = [], fixes = [], spot = (x, now) => { if (now || !fixes.length || total - fixes.at(-1)[0] > 1000) fixes.push([Math.round(total), +x[0].toFixed(5), +x[1].toFixed(5)]); if (!spots.length || total - spots.at(-1)[0] > 5000) spots.push([Math.round(total), +x[0].toFixed(1), +x[1].toFixed(1)]); }; let last = null, total = 0, lift = 0, heading = null, skipped = 0, height = null;
   for (const part of parts) {
     const p = part.filter((x, i) => { const a = part[i - 1], c = part[i + 1]; if (!a || !c) return true; const out = Math.min(metres(a, x), metres(x, c)); return !(out > 300 && metres(a, c) < out * 0.3); }); // drop single points that jump away and back
     p.forEach((x, i) => {
       if (!last) { spot(x); last = x; height = x[2]; ele.push(x[2]); return; }
       const far = metres(last, x), gap = i === 0 && far > 200; // recording stopped here and started again elsewhere
-      if (gap) { skipped++; if (x[2] !== null && height !== null) lift = height - x[2]; last = x; return; }
+      if (gap) { skipped++; if (x[2] !== null && height !== null) lift = height - x[2]; last = x; spot(x, true); return; }
       if (far < 3) return; // standing still
       const mid = Math.cos((x[0] + last[0]) / 2 * RAD), h = Math.atan2((((x[1] - last[1] + 540) % 360) - 180) * mid, x[0] - last[0]);
       heading = heading === null ? h : heading + Math.atan2(Math.sin(h - heading), Math.cos(h - heading)); turn.push(heading);
@@ -63,7 +63,7 @@ export function layOut(parts) {
   }
   turn.push(heading ?? 0); const have = ele.filter((e) => e !== null).length, flat = have < 2;
   if (!flat) { let a = ele.findIndex((e) => e !== null); for (let i = 0; i < a; i++) ele[i] = ele[a]; for (let i = a + 1; i <= ele.length; i++) if (i === ele.length) { for (let j = a + 1; j < i; j++) ele[j] = ele[a]; } else if (ele[i] !== null) { for (let j = a + 1; j < i; j++) ele[j] = mix(ele[a], ele[i], (d[j] - d[a]) / (d[i] - d[a])); a = i; } }
-  return { d: Float64Array.from(d), ele: Float32Array.from(flat ? d.map(() => SEA) : ele), turn: Float32Array.from(turn), length: total, flat, skipped, spots }; // spots: roughly where in the world it is, for the weather
+  return { d: Float64Array.from(d), ele: Float32Array.from(flat ? d.map(() => SEA) : ele), turn: Float32Array.from(turn), length: total, flat, skipped, spots, fixes }; // where in the world it is: spots roughly, for the weather, and fixes exactly, for the villages. They stay in this browser with the route
 }
 
 function average(A, r) { const n = A.length, out = new Float64Array(n); let sum = 0, a = 0, b = 0; for (let i = 0; i < n; i++) { while (b < n && b <= i + r) sum += A[b++]; while (a < i - r) sum -= A[a++]; out[i] = sum / (b - a); } return out; } // mean of the neighbours within r samples

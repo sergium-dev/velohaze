@@ -1,0 +1,20 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { layOut, trackRoute } from '../src/gpx.js'; import { whereabouts, findNear, placesOf, namesOf, builtAt } from '../src/near.js'; import { buildings, sightsOf, EACH } from '../src/build.js';
+const M = 111195, line = (q, every = 15) => { const out = []; for (let i = 1; i < q.length; i++) { const [a, b] = [q[i - 1], q[i]], n = Math.ceil(Math.hypot((b[0] - a[0]) * M, (b[1] - a[1]) * M * Math.cos(a[0] * Math.PI / 180)) / every); for (let j = 0; j < n; j++) out.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n, 100]); } return out; };
+
+test('the route knows where in the world it is, to within a few metres over a long way', () => {
+  const pts = line([[41.98, 2.82], [43.6, 3.9], [47.56, 13.65]], 40), w = whereabouts(layOut([pts])), end = pts.at(-1); assert.ok(Math.hypot((w.lat.at(-1) - end[0]) * M, (w.lon.at(-1) - end[1]) * M * 0.67) < 90);
+  assert.equal(whereabouts({ d: [0, 1], turn: [0, 0], length: 1 }), null, 'a route saved before this has no exact places');
+});
+test('places land on the right side, at the right distance, and once', () => {
+  const w = whereabouts(layOut([line([[46, 8], [46.05, 8]])])), { marks, towns, built } = findNear(w, [[46.02, 8.0005, 'C', 'Right'], [46.03, 7.998, 'W', 'Left'], [46.01, 8, 'P', 'Pass'], [46.01, 8.1, 'C', 'Too far'], [46.04, 8.001, 'f', 'Village']]);
+  assert.deepEqual(marks.map((m) => [m.name, Math.sign(m.u)]).filter(([n]) => n !== 'Pass'), [['Right', 1], ['Left', -1]]); assert.ok(Math.abs(marks.find((m) => m.name === 'Right').s - 2224) < 30); assert.ok(marks.every((m) => Math.abs(m.u) <= 80)); assert.equal(towns[0].name, 'Village'); assert.ok(Math.max(...built) > 0.9 && built[0] === 0);
+});
+test('the list that comes with the app has real places, and nothing is fetched', async () => {
+  const was = globalThis.fetch; globalThis.fetch = () => { throw new Error('asked the internet'); }; try {
+    const near = await placesOf(layOut([line([[47.40, 0.9], [47.41, 1.0], [47.33, 1.07]])])), names = namesOf(near).map((x) => x[1]); for (const n of ['Amboise', 'Château d\'Amboise', 'Château de Chenonceau']) assert.ok(names.includes(n), n); assert.deepEqual(near.marks.map((m) => m.s), near.marks.map((m) => m.s).sort((a, b) => a - b)); } finally { globalThis.fetch = was; }
+});
+test('no house stands on the road, and every landmark gets its place', async () => {
+  const track = layOut([line([[41.96, 2.81], [41.985, 2.824], [42.02, 2.83]])]), R = trackRoute('x', track, 42); R.near = await placesOf(track); let houses = 0, closest = 99; const flat = (u, along) => [u, 0, -along]; // a level, straight stretch
+  for (let k = 0; k < R.length / 100 - 1; k++) { const b = buildings({ ...R, H: new Float64Array(R.n) }, k, 100, flat); if (!b) { assert.ok(builtAt(R.near, k * 100 + 50) < 0.1); continue; } houses += b.taken.length; assert.ok(b.taken.length >= sightsOf(R.near, k * 100, k * 100 + 100).length); for (let i = 0; i < b.data.length; i += EACH) { const x = Math.abs(b.data[i] + b.data[i + 7]); if (x < closest) closest = x; } assert.ok(b.data.every(Number.isFinite)); assert.ok(b.far <= b.all); }
+  assert.ok(houses > 500, `${houses} houses in Girona`); assert.ok(closest > 3.5, `the closest wall is ${closest.toFixed(1)} m from the middle of the road`);
+});

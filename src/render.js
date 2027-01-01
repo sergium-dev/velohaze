@@ -2,6 +2,9 @@
 import { STEP, noise, mix, clamp, smooth, rng, roadAt } from './world.js';
 import { drawnRoute, shownSlope } from './camera.js';
 import { CH, N, US, WIDE, landFor, shown } from './land.js';
+import { EACH, buildings, hides, sightsOf } from './build.js';
+import { builtAt } from './near.js';
+import { SEA } from './gpx.js';
 const AHEAD = 9, BEHIND = 1; // chunks kept ahead and behind
 const NEAR = 1, DETAIL = 60; // chunks ahead with grass, bushes and rocks; metres within which trees are fully detailed
 const SHADE = [512, 96, 120]; // a stretch's shadow picture: pixels, metres across, metres along
@@ -9,7 +12,7 @@ const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 // The look, written into the shaders as constants so it costs nothing to use. The light itself comes from sky.js.
 const DENSITY = .0024, STYLE = {
   FACET: .35, BANDS: .25, WRAP: .72, KEY: 1.05, THROUGH: 1.05, RAGGED: .8, WET: .55, RAYS: .7, DITHER: 34, SAT: 1.06, CONTRAST: .22, TOP: .75, POOL: 14,
-  GRASSA: hex('#7d8a3f'), GRASSB: hex('#4f6b38'), FLOOR: hex('#6b5a3c'), DIRT: hex('#a08a5c'), TAR: hex('#6d6873'), GRAVEL: hex('#b39672'), PAINT: hex('#efe2c4'), WHITE: hex('#dfe6f2'),
+  GRASSA: hex('#7d8a3f'), GRASSB: hex('#4f6b38'), FLOOR: hex('#6b5a3c'), DIRT: hex('#a08a5c'), TAR: hex('#6d6873'), GRAVEL: hex('#b39672'), PAVE: hex('#9a8f88'), PAINT: hex('#efe2c4'), WHITE: hex('#dfe6f2'),
   GREENA: hex('#23483a'), GREENB: hex('#5d7a3a'), WARMA: hex('#ab7f36'), WARMB: hex('#a85a34'), BLOOMA: hex('#c4606a'), BLOOMB: hex('#e3a0a0'),
 };
 
@@ -43,10 +46,10 @@ vec3 shade(vec3 c,vec3 n,vec3 p,float leaf,float rough,float dark){ // dark = ho
 const FLAT = 'vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(n,vP)>0.) n=-n;';
 const BARS = `layout(location=0)in vec3 a;layout(location=1)in vec3 p;layout(location=2)in vec3 q;layout(location=3)in vec2 w;layout(location=4)in vec4 c;uniform mat4 uVP;uniform int uRiders;uniform float uUnder;out vec3 vP;out vec4 vC;out float vD;
 void main(){vec3 d=q-p,y=normalize(d+vec3(1e-5)),f=abs(y.y)>.97?vec3(0,0,1):vec3(0,1,0),x=normalize(cross(f,y)),z=cross(y,x);vP=p+d*a.y+x*a.x*w.x+z*a.z*w.y;vC=c;vD=gl_InstanceID<uRiders?uUnder:0.;gl_Position=c.a>1.5?vec4(2.,2.,2.,1.):uVP*vec4(vP,1.);}`; // glow 2 = casts a shadow but isn't drawn
-// c.a says what a corner belongs to: 0 fixed colour, 1 leaf, 2 grass. c.r is how light it is.
+// c.a says what a corner belongs to: -1 a window lit at night, 0 fixed colour, 1 leaf, 2 grass. c.r is how light it is.
 const PLANTS = `layout(location=0)in vec3 a;layout(location=1)in vec4 c;layout(location=2)in vec4 i;layout(location=3)in vec4 t;uniform mat4 uVP;uniform vec3 uOff;uniform float uTime2,uGone;out vec3 vP,vC,vL;out float vF;
 void main(){float s=sin(t.x),k=cos(t.x);vec3 p=a*vec3(i.w*t.z,i.w,i.w*t.z);p=vec3(p.x*k-p.z*s,p.y,p.x*s+p.z*k);vL=p/i.w;
-p.x+=sin(uTime2*1.3+i.x*.3+i.z*.2)*.03*p.y*min(c.a,1.);vec3 o=i.xyz+uOff;o.y-=uGone*smoothstep(150.,300.,length(o.xz));vP=p+o;float v=t.y;vF=c.a+t.w*4.;
+p.x+=sin(uTime2*1.3+i.x*.3+i.z*.2)*.03*p.y*clamp(c.a,0.,1.);vec3 o=i.xyz+uOff;o.y-=uGone*smoothstep(150.,300.,length(o.xz));vP=p+o;float v=t.y;vF=c.a+t.w*4.;
 vec3 leaf=v<.62?mix(GREENA,GREENB,v/.62):v<.85?mix(WARMA,WARMB,(v-.62)/.23):mix(BLOOMA,BLOOMB,(v-.85)/.15);
 vec3 grass=mix(GRASSA,GRASSB,fract(v)); vec3 tip=v<1.?grass*1.22:v<2.?BLOOMB:v<3.?WARMA*1.15:PAINT; // whole numbers above 0 are flowers
 vC=c.a<.5?c.rgb:c.a<1.5?leaf*(.45+.85*c.r):mix(grass*.8,tip,c.r); gl_Position=uVP*vec4(vP,1.);}`;
@@ -60,6 +63,7 @@ void main(){float dark=texture(uShade,vS).r*smoothstep(.5,.42,max(abs(vS.x-.5),a
   vec3 c=mix(GRASSA,GRASSB,smoothstep(.2,.8,n2(vec2(x,s)*.03+7.)*.6+big*.4)); c=mix(c,FLOOR,smoothstep(18.,50.,abs(x))*(.7-.35*uMove.z)); c*=1.+(smoothstep(.45,.6,tuft)-.5)*.26*near;
   float edge=abs(x)+(n2(vec2(s*1.1,sign(x)*9.))-.5)*.5+(fine-.5)*.22*near; // a ragged verge, not a ruled line
   c=mix(c,DIRT*(1.+(fine-.5)*.18*near),smoothstep(4.4,3.3,edge)*.85);
+  c=mix(c,PAVE*(1.+(fine-.5)*.12*near),smoothstep(.2,.6,-vR.z)*smoothstep(6.6,6.2,edge)*(.75+.25*big)); // pavements in towns
   c=mix(c,WHITE,uWhite*smoothstep(.12,.42,tuft*.6+big*.4)); float gloss=0.,rough=(tuft-.5)*.3*near*step(3.,edge);
   if(edge<3.04){ n=vec3(0,1,0); float track=smoothstep(.55,.0,abs(abs(x)-1.25)),worn=n2(vec2(x*2.2,s*.35));
     vec3 tar=TAR*(1.+(worn-.5)*.22+(fine-.5)*.09*near-track*.08)*(1.-.34*uWet); float dash=step(abs(x),.07)*step(fract(s/6.4),.42),line=max(dash,step(2.62,abs(x))*step(abs(x),2.74))*smoothstep(.12,.45,tuft+.25);
@@ -71,7 +75,7 @@ void main(){float dark=texture(uShade,vS).r*smoothstep(.5,.42,max(abs(vS.x-.5),a
   plants: [PLANTS, `in vec3 vP,vC,vL;in float vF;out vec4 o;uniform vec2 uMid;${NOISE}${SKY}${LIT}
 void main(){${FLAT} float D=step(3.5,vF),K=vF-D*4.; vec3 r=K>1.5?vec3(0,1,0):normalize(vec3(vL.x,(vL.y-uMid.x)*uMid.y+.12,vL.z)); float leaf=clamp(K,0.,1.),l=length(vP),clump=h3(floor(vL*36.)),k=RAGGED*(1.-smoothstep(25.,95.,l))*step(.5,K)*step(K,1.5);
   if(abs(dot(n,vP/l))<.5*k*clump) discard; // ragged leaf edges
-  n=normalize(mix(n,r,leaf*(1.-FACET))); vec3 c=mix(vC*(1.+(clump-.5)*.3*k),WHITE,uWhite*smoothstep(.05,.5,n.y+(clump-.5)*.5)*(K>1.5?.55:.92)); o=vec4(fogged(shade(c,n,vP,leaf,(clump-.5)*.45*k,D),vP),1.);}`],
+  n=normalize(mix(n,r,leaf*(1.-FACET))); vec3 c=mix(vC*(1.+(clump-.5)*.3*k),WHITE,uWhite*smoothstep(.05,.5,n.y+(clump-.5)*.5)*(K>1.5?.55:.92)); o=vec4(fogged(mix(shade(c,n,vP,leaf,(clump-.5)*.45*k,D),vec3(1.,.72,.38),step(K,-.5)*min(uLampOn,.95)),vP),1.);}`],
   bars: [BARS, `in vec3 vP;in vec4 vC;in float vD;out vec4 o;${SKY}${LIT}void main(){${FLAT}o=vec4(fogged(mix(shade(vC.rgb,n,vP,.35,0.,vD),vC.rgb,vC.a),vP*(1.-.55*vC.a)),1.);}`],
   // trees pressed flat along the light, seen from above: drawn once for each stretch of road
   bake: [`layout(location=0)in vec3 a;layout(location=2)in vec4 i;layout(location=3)in vec4 t;uniform vec3 uFrom,uMove;uniform vec4 uTurn;uniform vec2 uLean;
@@ -193,7 +197,7 @@ export function createRenderer(canvas) {
   function buildChunk(k) {
     const i0 = k * CH / STEP, ox = R.X[i0], oy = R.Y[i0], oz = R.Z[i0], land = R.real ? landFor(R, k) : null, fine = land ? land.fine : 1, rows = N * fine + 1, side0 = land ? WIDE : US, v = new Float32Array(rows * cols * 9); let o = 0;
     const at = (r, c) => { const i = clamp(i0 + r, 0, R.n - 1), h = R.H[i], u = US[c]; return [R.X[i] + Math.cos(h) * u, ground(i, u), R.Z[i] + Math.sin(h) * u]; }, G = land ? land.at : Array.from({ length: rows + 2 }, (_, r) => US.map((_, c) => at(r - 1, c)));
-    for (let r = 0; r < rows; r++) { const i = Math.min(i0 + Math.floor(r / fine), R.n - 1), s = i * STEP, gv = gravelAt(s), ext = k + r === 0 ? 40 : 0;
+    for (let r = 0; r < rows; r++) { const i = Math.min(i0 + Math.floor(r / fine), R.n - 1), s = i * STEP, gv = R.near ? -builtAt(R.near, s) : gravelAt(s), ext = k + r === 0 ? 40 : 0;
       for (let c = 0; c < cols; c++) { const [x, y, z] = G[r + 1][c], n = norm(cross(sub(G[r + 1][Math.min(c + 1, cols - 1)], G[r + 1][Math.max(c - 1, 0)]), sub(G[r + 2][c], G[r][c])));
         if (land) { const p = G[r + 1][c]; if (n[1] < 0) for (let j = 0; j < 3; j++) n[j] = -n[j]; v.set([x - ox - Math.sin(R.H[i]) * ext, y - oy - p[4], z - oz + Math.cos(R.H[i]) * ext, p[3], (k * CH) % 6400 + r * STEP / fine - ext, gv, ...n], o); } // where the road folds, rows can run backwards
         else v.set([x - ox, y - oy, z - oz + ext, US[c], (k * CH) % 6400 + r * STEP - ext, gv, ...n], o);
@@ -201,11 +205,13 @@ export function createRenderer(canvas) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const bufs = [vbuf(v)]; attr(0, 3, 9, 0); attr(2, 3, 9, 3); attr(3, 3, 9, 6); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, grids[fine].ib);
     // plants
     const q = rng(R.seed * 7919 + k), lists = meshes.map((_, m) => (m < 2 ? [[], []] : [])), s0 = k * CH, dens = smooth(0.25, 0.7, noise(s0 / 520, R.seed + 3)), warm = smooth(0.5, 0.75, noise(s0 / 900, R.seed + 5)), blossom = smooth(0.68, 0.8, noise(s0 / 1300, R.seed + 6));
-    const put = (m, u, along, size, tint, fat = 1) => { const f = along / STEP * fine, r = Math.min(Math.floor(f), rows - 2), t = f - r, i = Math.min(i0 + r, R.n - 2), h = mix(R.H[i], R.H[i + 1], t), c = side0.reduce((a, x, j) => (x < u && j < cols - 1 ? j : a), 0), w = (u - side0[c]) / (side0[c + 1] - side0[c]); let x = mix(R.X[i], R.X[i + 1], t) + Math.cos(h) * u, z = mix(R.Z[i], R.Z[i + 1], t) + Math.sin(h) * u, y;
-      // height of the drawn triangle, so nothing floats
-      if (land) { const a = r + 1, b = r + 2; if (c < Math.max(land.own[a][0], land.own[b][0]) || c + 1 > Math.min(land.own[a][1], land.own[b][1])) { q(); if (m === 2) q(); return; } /* nearer to another stretch of road: that one grows its own */ [x, y, z] = [0, 1, 2].map((j) => mix(mix(G[a][c][j], G[a][c + 1][j], w), mix(G[b][c][j], G[b][c + 1][j], w), t)); }
-      else y = mix(mix(ground(i, US[c]), ground(i, US[c + 1]), w), mix(ground(i + 1, US[c]), ground(i + 1, US[c + 1]), w), t);
-      (m < 2 ? lists[m][+(along >= CH / 2)] : lists[m]).push(x - ox, y - oy - 0.05 * size, z - oz, size, q() * 6.28, m === 2 ? tint + .25 + q() * .5 : tint, fat, 0); };
+    const spot = (u, along) => { const f = along / STEP * fine, r = Math.min(Math.floor(f), rows - 2), t = f - r, i = Math.min(i0 + r, R.n - 2), c = side0.reduce((a, x, j) => (x < u && j < cols - 1 ? j : a), 0), w = (u - side0[c]) / (side0[c + 1] - side0[c]); // on the drawn triangle, so nothing floats
+      if (land) { const a = r + 1, b = r + 2; if (c < Math.max(land.own[a][0], land.own[b][0]) || c + 1 > Math.min(land.own[a][1], land.own[b][1])) return null; /* nearer to another stretch of road: that one grows its own */ const p = [0, 1, 2].map((j) => mix(mix(G[a][c][j], G[a][c + 1][j], w), mix(G[b][c][j], G[b][c + 1][j], w), t)); return [p[0] - ox, p[1] - oy, p[2] - oz]; }
+      const h = mix(R.H[i], R.H[i + 1], t); return [mix(R.X[i], R.X[i + 1], t) + Math.cos(h) * u - ox, mix(mix(ground(i, US[c]), ground(i, US[c + 1]), w), mix(ground(i + 1, US[c]), ground(i + 1, US[c + 1]), w), t) - oy, mix(R.Z[i], R.Z[i + 1], t) + Math.sin(h) * u - oz]; };
+    const made = R.near && buildings(R, k, CH, spot, oy + SEA), town = made && { ...made, data: null, vao: gl.createVertexArray() }; if (town) { gl.bindVertexArray(town.vao); bufs.push(vbuf(made.data)); attr(0, 3, EACH, 0); attr(1, 4, EACH, 3); attr(2, 4, EACH, 7); }
+    const built = R.near ? [0, .5, 1].map((x) => builtAt(R.near, s0 + x * CH)) : null, sights = R.near ? sightsOf(R.near, s0 - 20, s0 + CH + 110) : []; // plants make way for houses, and for the view of a landmark
+    const inTheWay = (m, u, along, [x, , z]) => { const b = mix(built[along < CH / 2 ? 0 : 1], built[along < CH / 2 ? 1 : 2], along / CH * 2 % 1); if (m === 2 || m === 3 ? b > .35 && Math.abs(u) < (m === 3 ? 30 : 6.8) : m < 2 && noise(x * 9.7, z * 9.7) < b * 1.1 - .1) return true; if (town && town.taken.some(([X, Z, r]) => Math.hypot(x - X, z - Z) < r + (m < 2 ? 2.5 : .5))) return true; return m < 2 && hides(sights, Math.sign(u), Math.abs(u), s0 + along); };
+    const put = (m, u, along, size, tint, fat = 1) => { const p = spot(u, along); if (!p || (built && inTheWay(m, u, along, p))) { q(); if (m === 2) q(); return; } (m < 2 ? lists[m][+(along >= CH / 2)] : lists[m]).push(p[0], p[1] - 0.05 * size, p[2], size, q() * 6.28, m === 2 ? tint + .25 + q() * .5 : tint, fat, 0); };
     const side = () => (q() < 0.5 ? -1 : 1);
     for (let i = Math.round(60 + 210 * dens); i > 0; i--) { const a = 7.5 + 130 * q() ** 1.5, leafy = q() < 0.16 + 0.55 * warm, tint = leafy ? (q() < warm ? mix(.62, .84, q()) : q() * .6) : q() * .5; if (a < 13 && q() < 0.5) continue; put(leafy ? 1 : 0, side() * a, q() * CH, leafy ? 5 + q() * 5 : 6 + q() * 10, q() < blossom * 0.7 && leafy ? .86 + q() * .13 : tint, 0.75 + q() * 0.45); }
     const bloom = 1 + Math.floor(q() * 3), many = 0.03 + 0.16 * q() ** 2; for (let i = 0; i < 260; i++) { const u = 3.8 + 19 * q() ** 1.6; put(2, side() * u, q() * CH, (0.22 + q() * 0.42) * (0.7 + 0.5 * smooth(3.8, 7, u)), q() < many ? bloom : 0, 1.15); } // each stretch has its own flowers
@@ -216,7 +222,7 @@ export function createRenderer(canvas) {
       return { m, list, data, n: list.length / 8, halves: [one.length / 8, two.length / 8], box: m < 2 ? [boxOf(list, 8, 0, one.length / 8, .6), boxOf(list, 8, one.length / 8, list.length / 8, .6)] : [boxOf(list, 8, 0, list.length / 8, 2.6)], a: [vao(full), m < 2 && vao(full, one.length)], far: far && [vao(far), vao(far, one.length)] }; }).filter(Boolean); // full detail for each half, simple for each half
     let h = R.H[Math.min(i0 + rows / 2 | 0, R.n - 1)], move = [0, 0, 0], spots = null; if (land) { [h, move] = frame(i0, ox, oz); spots = [N / 4, N * 3 / 4].map((j) => { const i = Math.min(i0 + j, R.n - 1); return [R.X[i], R.Z[i]]; }); }
     const shade = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shade); gl.texStorage2D(gl.TEXTURE_2D, 8, gl.R8, SHADE[0], SHADE[0]); for (const [p, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, x); gl.activeTexture(gl.TEXTURE0);
-    gl.bindVertexArray(null); return { k, box: boxOf(v, 9, 0, rows * cols), ox, oy, oz, vao, plants, bufs, shade, turn: [Math.cos(h), Math.sin(h), Math.sin(h), -Math.cos(h)], move, spots, count: grids[fine].n, key: null };
+    gl.bindVertexArray(null); return { k, box: boxOf(v, 9, 0, rows * cols), ox, oy, oz, vao, plants, town, bufs, shade, turn: [Math.cos(h), Math.sin(h), Math.sin(h), -Math.cos(h)], move, spots, count: grids[fine].n, key: null };
   }
   function frame(i0, ox, oz) { // a shadow picture that fits a stretch of road, however it folds: its direction, and how far to move it
     const P = []; for (let j = 0; j <= N; j++) { const i = Math.min(i0 + j, R.n - 1); P.push([R.X[i] - ox, R.Z[i] - oz]); } const mx = P.reduce((a, p) => a + p[0], 0) / P.length, mz = P.reduce((a, p) => a + p[1], 0) / P.length; let xx = 0, zz = 0, xz = 0; for (const [x, z] of P) { xx += (x - mx) ** 2; zz += (z - mz) ** 2; xz += (x - mx) * (z - mz); }
@@ -226,16 +232,17 @@ export function createRenderer(canvas) {
   function shadedBy(c, x, z) { // is this spot, in metres from the stretch's start, in a tree's shadow?
     const lx = -KEY[0] / KEY[1], lz = -KEY[2] / KEY[1], l2 = lx * lx + lz * lz, l = Math.sqrt(l2);
     for (const p of c.plants) if (p.m < 2) for (let i = 0, L = p.list; i < L.length; i += 8) { const S = L[i + 3], dx = x - L[i], dz = z - L[i + 2]; if (Math.abs(dx) > 40 || Math.abs(dz) > 40) continue; const h = (dx * lx + dz * lz) / l2 / S, off = Math.abs(dx * lz - dz * lx) / l / S; if (p.m ? h > .42 && h < .96 && off < .27 : h > 0 && h < 1 && off < .25 * (1 - h)) return true; }
+    for (const [X, Z, r, h] of c.town?.taken || []) { const dx = x - X, dz = z - Z, t = clamp((dx * lx + dz * lz) / l2, 0, h); if (Math.hypot(dx - lx * t, dz - lz * t) < r * .85) return true; }
     return false;
   }
   function bake(c) { // draw this stretch's shadows, including those thrown by its neighbours' trees
     c.key = KEY; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, bakeBuf); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c.shade, 0); gl.viewport(0, 0, SHADE[0], SHADE[0]); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     const { p, u } = prog.bake; gl.useProgram(p); gl.uniform4fv(u.uTurn, c.turn); gl.uniform3fv(u.uMove, c.move); gl.uniform2f(u.uLean, -KEY[0] / KEY[1], -KEY[2] / KEY[1]);
-    for (const from of beside(c)) { gl.uniform3f(u.uFrom, from.ox - c.ox, 0, from.oz - c.oz); for (const pl of from.plants) if (pl.m !== 2) { gl.bindVertexArray((pl.far || pl.a)[0]); gl.drawArraysInstanced(gl.TRIANGLES, 0, (meshes[pl.m].far || meshes[pl.m].m).n, pl.n); } }
+    for (const from of beside(c)) { gl.uniform3f(u.uFrom, from.ox - c.ox, 0, from.oz - c.oz); for (const pl of from.plants) if (pl.m !== 2) { gl.bindVertexArray((pl.far || pl.a)[0]); gl.drawArraysInstanced(gl.TRIANGLES, 0, (meshes[pl.m].far || meshes[pl.m].m).n, pl.n); } if (from.town) { gl.vertexAttrib4f(3, 0, 0, 1, 0); gl.bindVertexArray(from.town.vao); gl.drawArrays(gl.TRIANGLES, 0, from.town.far); } }
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, c.shade); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0);
     const grass = c.plants.find((x) => x.m === 2); if (grass) { const L = grass.list; for (let i = 0; i < L.length; i += 8) L[i + 7] = shadedBy(c, L[i], L[i + 2]) ? 1 : 0; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, grass.data); gl.bufferSubData(gl.ARRAY_BUFFER, 0, L); }
   }
-  const drop = (c) => { gl.deleteVertexArray(c.vao); gl.deleteTexture(c.shade); for (const p of c.plants) { for (const a of [...p.a, ...p.far || []]) if (a) gl.deleteVertexArray(a); } for (const b of c.bufs) gl.deleteBuffer(b); };
+  const drop = (c) => { gl.deleteVertexArray(c.vao); if (c.town) gl.deleteVertexArray(c.town.vao); gl.deleteTexture(c.shade); for (const p of c.plants) { for (const a of [...p.a, ...p.far || []]) if (a) gl.deleteVertexArray(a); } for (const b of c.bufs) gl.deleteBuffer(b); };
   function setRoute(route) { for (const c of chunks.values()) drop(c); chunks.clear(); R = drawnRoute(route); span = null; }
 
   // camera and rider, in metres relative to the camera so 300 km from the start is as steady as the first metre
@@ -304,6 +311,8 @@ export function createRenderer(canvas) {
     if (L.dark < .6 && w.rain + w.snow < .3) for (let b = 0; b < 7; b++) { const a = st.time * .05 + b * .09, x = Math.sin(a) * 90 + b * 4, y = 34 + b % 3 * 2.5, z = -120 - Math.cos(a * .7) * 40 + (b % 4) * 5, up = Math.sin(st.time * 7 + b) * .55; for (const sd of [-1, 1]) bar([x, y, z], [x + sd * 1.3, y + up, z + .4], .4, .06, [.2, .19, .27]); }
     if (w.rain + w.snow < .3) for (let g = 0; g < 46; g++) { const h = (g * 0.618) % 1, h2 = (g * 0.381) % 1, d = 3 + 34 * ((h2 * 41 - st.s * .029 + g) % 1 + 1) % 34, x = (h - .5) * 26, a = A.heading, fly = L.dark > .6, on = fly ? Math.max(0, Math.sin(st.time * (.7 + h) + g * 2.4)) ** 3 : 1; if (fly && Math.abs(x) < 3) continue; // pollen in the light, fireflies at night
       glow([Math.sin(a) * d + Math.cos(a) * x, -1.2 + (g % 7) * .45 + Math.sin(st.time * .7 + g) * .3, -Math.cos(a) * d + Math.sin(a) * x], fly ? .22 : .10, fly ? [.75, 1, .4] : [1, .86, .6], (fly ? .9 : .55) * on * st.flow * (fly ? 1 : L.clear) + (fly ? 0 : .08)); }
+    for (const c of chunks.values()) for (const [x, y, z, rx, rz] of c.town?.mills || []) { const o = [x + c.ox - ex, y + c.oy - ey, z + c.oz - ez], d = Math.hypot(o[0], o[2]); if (d > 500) continue; // turning sails
+      const p = (a, b, f) => [o[0] + rx * a - rz * f, o[1] + b, o[2] + rz * a + rx * f]; bar(p(0, 0, 0), p(0, 0, 3.9), .5, .5, [.3, .22, .2]); for (let i = 0; i < 4; i++) { const a = st.time * .55 + i * Math.PI / 2, c1 = Math.cos(a), s1 = Math.sin(a), at = (r, w) => p(c1 * r - s1 * w, s1 * r + c1 * w, 3.7); bar(at(0, 0), at(10.5, 0), .26, .26, [.34, .25, .22]); bar(at(2.4, .95), at(10.3, .95), 1.7, .08, [.90, .86, .76]); } }
     // everything is uploaded before drawing starts: doing it halfway makes the GPU put the picture aside and fetch it again
     gl.bindBuffer(gl.ARRAY_BUFFER, barBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bars, 0, nb * 12); gl.bindBuffer(gl.ARRAY_BUFFER, glowBuf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, glows, 0, ng * 8);
     const vis = [...chunks.values()].sort((a, b) => a.k - b.k); let u;
@@ -311,8 +320,9 @@ export function createRenderer(canvas) {
     u = env('bars'); gl.uniform1i(u.uRiders, riders); gl.bindVertexArray(barVAO); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, nb);
     const mist = (c, u) => { // where folded road isn't shown to its end, its far land sinks out of sight (metres), so you never see it stop
       if (!c.spots) return gl.uniform1f(u.uGone, 0); const along = (c.k + .5) * CH - s, far = Math.min(...c.spots.map(([x, z]) => Math.hypot(x - ex, z - ez))); gl.uniform1f(u.uGone, 220 * Math.max(smooth(700, 1000, along), smooth(150, 450, -along)) * (1 - smooth(.6, .85, far / Math.abs(along)))); };
-    u = env('plants'); gl.uniform1f(u.uTime2, st.time % 5000);
+    u = env('plants'); gl.uniform1f(u.uTime2, st.time % 5000); gl.vertexAttrib4f(3, 0, 0, 1, 0); // houses are drawn by the same program as trees, each stretch in one go
     for (const c of vis) { const seen = c.spots?.map(([x, z]) => ((x - ex) * F[0] + (z - ez) * F[2] < -70 ? 0 : Math.hypot(x - ex, z - ez))); /* on a real route: how far each half is, 0 = behind you */ const near = c.k <= k0 + NEAR && (!seen || c.k >= k0 - BEHIND); if (seen ? !seen[0] && !seen[1] : c.k < k0 && s - k0 * CH > 30) continue; gl.uniform3f(u.uOff, c.ox - ex, c.oy - ey, c.oz - ez); mist(c, u);
+      if (c.town && inView(VP, c.town.box, c.ox - ex, c.oy - ey, c.oz - ez)) { gl.bindVertexArray(c.town.vao); gl.drawArrays(gl.TRIANGLES, 0, Math.min(...seen.filter(Boolean)) < 260 ? c.town.all : c.town.far); } // windows and doors only where you could see them
       for (const pl of c.plants) { const x = meshes[pl.m]; if (pl.m >= 2 && !near) continue; gl.uniform2fv(u.uMid, x.mid); const trees = (v, d, n, h = 0) => { if (n && inView(VP, pl.box[h], c.ox - ex, c.oy - ey, c.oz - ez)) { gl.bindVertexArray(v); gl.drawArraysInstanced(gl.TRIANGLES, 0, d.n, n); } };
         if (pl.m >= 2) trees(pl.a[0], x.m, pl.n); else if (seen) { for (const h of [0, 1]) if (seen[h]) { const full = seen[h] < DETAIL + 25; trees((full ? pl.a : pl.far)[h], full ? x.m : x.far, seen[h] > 575 ? Math.ceil(pl.halves[h] / 2) : pl.halves[h], h); } } else if (c.k * CH >= s + DETAIL && c.k <= k0 + 5) { if (inView(VP, pl.box[0], c.ox - ex, c.oy - ey, c.oz - ez) || inView(VP, pl.box[1], c.ox - ex, c.oy - ey, c.oz - ez)) { gl.bindVertexArray(pl.far[0]); gl.drawArraysInstanced(gl.TRIANGLES, 0, x.far.n, pl.n); } }
         else for (const h of [0, 1]) { const full = c.k * CH + h * CH / 2 < s + DETAIL; trees((full ? pl.a : pl.far)[h], full ? x.m : x.far, c.k > k0 + 5 ? Math.ceil(pl.halves[h] / 2) : pl.halves[h], h); } } } // past k0 + 5, half the trees: mist hides nearly all of them

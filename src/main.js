@@ -17,6 +17,7 @@ import { BUILT_IN, NO_FTP, guiding, lengthOf, newRun, now as nowOn, outcome, pla
 import { blocks, freshGuide, hills as drawHills, minutes, preview, showGuide, stepList, stepResults } from './coach.js';
 import { feel, guessTime, makeTrip, mostUp, nameOf, tidy, MOST } from './trip.js';
 import { STEEP, newLab, riderTurns, createLab, steepRoad } from './lab.js';
+import { namesOf, placesOf } from './near.js';
 import { placeAlong, placeOfZone, snowOdds } from './climate.js';
 import { CORNER, NUMBERS, USUAL, setNumber, tidyNumbers } from './numbers.js';
 import { season, sunAt, hoursOf, lightFor, newWeather, settle, stepWeather, WEATHERS } from './sky.js';
@@ -70,8 +71,14 @@ const placeOn = (k) => ($('where').value === '0' ? null : known(k));
 const km = (m) => (Math.floor(m / 100) / 10).toFixed(1); // rounded down, so it never says a stage is finished early
 const build = (k) => { const R = ROUTES[k]; return R.slopes ? steepRoad(k, R) : R.track ? trackRoute(k, R.track, R.seed) : R.spec ? makeTrip(k, R.spec, R.seed) : makeRoute(k); }, keyOf = (k) => [k, ROUTES[k].seed, ROUTES[k].km, ROUTES[k].spec?.up].join();
 const far = (m) => String(+(m / 1000).toFixed(1));
+async function settlePlaces(r) { // the real villages and landmarks beside a GPX route, from the list that comes with the app
+  try { const near = await placesOf(ROUTES[r.kind].track); if (!near || r.near) return; r.near = near; r.names = namesOf(near); if (route === r) view.setRoute(r); } catch { /* offline, and the list was never opened before: the ride just has no villages */ }
+}
+function sayPlace() { // names of villages, passes and landmarks as you come to them
+  const all = route.names; if (!all) return; if (route.named === null) { route.named = all.findIndex((x) => x[0] >= st.s - 1); if (route.named < 0) route.named = all.length; } let name = null; while (route.named < all.length && all[route.named][0] <= st.s) name = all[route.named++][1]; if (name) toast(name, 4000);
+}
 function reset(kind) {
-  if (route?.key !== keyOf(kind)) route = Object.assign(build(kind), { key: keyOf(kind) }); view.setRoute(route);
+  if (route?.key !== keyOf(kind)) route = Object.assign(build(kind), { key: keyOf(kind) }); view.setRoute(route); if (route.real && !route.near) settlePlaces(route); route.named = null;
   cues = makeCues(route, wants());
   const from = placeOn(kind);
   st = { s: opts.has('at') ? clamp(Number(opts.get('at')) || 0, 0, route.length - 50) : from ? from.s : 0, before: from || nowhere(), v: 0, u: 1.1, lean: 0, crank: 0, time: 0, light: null, weather: null, flow: 0.15, cues, cueI: 0, f: newFlow(), ride: 0, joules: 0, up: 0, down: 0, start: 0, power: 0, shift: { x: 0, y: 0, z: 0 }, camera: newCamera(), pose: STILL };
@@ -107,7 +114,7 @@ function showRide() {
   const all = Object.entries(ROUTES).filter(([, R]) => !R.endless && !R.spec && !R.slopes), line = ([k, R]) => [k, `${R.name}, ${far(R.km * 1000)} km`], R = ROUTES[kind], p = known(kind), w = planOf(planId), { ftp } = body(), long = (x) => [x.id, `${x.name}, ${minutes(lengthOf(x))}`];
   fill($('road'), [['Made for you', [['free', 'Free ride, no end'], ['custom', 'Set your distance']]], ['Stages', all.filter(([, x]) => !x.track).map(line)], ['Your GPX routes', all.filter(([, x]) => x.track).map(line)]], kind);
   $('tripBox').hidden = $('otherRoad').hidden = !R.spec; if (R.spec) for (const [id, v] of [['tripKm', R.spec.km], ['tripUp', R.spec.up]]) if (document.activeElement !== $(id) && !tripTimer) $(id).value = v;
-  $('roadAbout').textContent = [tripSays(), R.about].filter(Boolean).join(' '); $('roadView').hidden = !!R.endless; if (!R.endless) drawHills($('roadView'), route); bin($('dropRoad'), R.track ? R.name : '', () => dropRoute(kind));
+  $('roadAbout').textContent = [tripSays(), R.about, R.track && !R.track.fixes ? 'Add the file again to see its villages and landmarks.' : ''].filter(Boolean).join(' '); $('roadView').hidden = !!R.endless; if (!R.endless) drawHills($('roadView'), route); bin($('dropRoad'), R.track ? R.name : '', () => dropRoute(kind));
   $('whereBox').hidden = !p; if (p) $('where').options[0].textContent = `Continue from ${km(p.s)} km`; else $('where').value = 'on';
   if (!w) planId = ''; fill($('plan'), [['', [['', ROUTES[kind].endless ? 'No workout, just ride' : 'No workout, just match the land']]], ['In this route', R.workout ? [['route', R.workout.name]] : []], ['Your workouts', mine.map(long)], ['Ready-made', BUILT_IN.map(long)]], planId); showPlan(w, ftp); bin($('dropPlan'), mine.includes(w) ? w.name : '', () => dropPlan(w)); gearBox();
 }
@@ -132,14 +139,14 @@ listWorkouts().then((all) => { mine = [...mine.filter((w) => !all.some((x) => x.
 
 // Routes made from GPX files. They stay in this browser and are never uploaded anywhere.
 function listRoute(r) { // r = what importGpx gives
-  if (ROUTES[r.id]) { if (r.workout) ROUTES[r.id].workout = r.workout; ROUTES[r.id].track.spots ||= r.track.spots; return; }
+  if (ROUTES[r.id]) { if (r.workout) ROUTES[r.id].workout = r.workout; if (!ROUTES[r.id].track.fixes && r.track.fixes) { Object.assign(ROUTES[r.id].track, { spots: r.track.spots, fixes: r.track.fixes }); if (route?.kind === r.id) settlePlaces(route); } return; }
   ROUTES[r.id] = { name: r.name, km: r.track.length / 1000, about: `${Math.round(r.climb).toLocaleString('en')} m of climbing, from a GPX file`, seed: r.seed, track: r.track, workout: r.workout };
 }
 async function addFiles(files) {
   if (riding) return; const said = [], plan = (f) => /\.(zwo|erg|mrc|fit)$/i.test(f.name), box = $([...files].every(plan) ? 'planMsg' : 'gpxMsg'); $('gpxMsg').textContent = $('planMsg').textContent = ''; box.textContent = 'Reading…'; go('ride'); await new Promise((r) => setTimeout(r, 30));
   for (const f of files) try {
     if (/\.fit$/i.test(f.name)) throw new Error('FIT files can\'t be read. Export the workout as .zwo, .erg or .mrc instead.'); if (plan(f)) { said.push(await addPlan(decode(await f.arrayBuffer()), f.name)); continue; }
-    const r = importGpx(await f.arrayBuffer(), f.name), had = !!ROUTES[r.id]?.track.spots; /* routes added before the weather looked at places are saved again, with theirs */ listRoute(r); chooseRoad(r.id);
+    const r = importGpx(await f.arrayBuffer(), f.name), had = !!ROUTES[r.id]?.track.fixes; /* routes added before the app knew about villages are saved again, with their places */ listRoute(r); chooseRoad(r.id);
     let note = had ? 'is already in your list.' : `added: ${far(r.track.length)} km, ${Math.round(r.climb).toLocaleString('en')} m of climbing.`;
     if (r.track.flat) note += ' The file has no heights, so the ride is flat.'; if (r.track.skipped) note += ` Skipped ${r.track.skipped} gap${r.track.skipped > 1 ? 's' : ''} in the recording.`;
     if (r.workout) note += ` It has a workout in it, with ${r.workout.steps.length} step${r.workout.steps.length > 1 ? 's' : ''}.`;
@@ -175,14 +182,14 @@ function step(dt) {
     if (bike.simulated && riderTurns(testing ? lab.rider : opts.has('auto') ? 'ready' : 'me', st.f.since)) { if (!guiding(run)) bike.level = cues[st.cueI].level; else { const cad = nowOn(run).target.cad; bike.level = run.want ?? bike.level; bike.wantCadence = cad ? (cad[0] + cad[1]) / 2 : 85; } }
     bike.tick(dt); feelBike(dt); const surface = cues[st.cueI].surface, y0 = road.y, s0 = st.s, flow0 = st.f.flow;
     st.v = stepSpeed(st.v, bike.power, road.grade, number('mass', 30, 200, 75) + 10, dt, surface); if (route.limit) st.v = Math.min(st.v, route.limit[Math.min(Math.round(st.s / STEP), route.n - 1)]); // nobody takes a hairpin at 60: you brake for it, as on a real descent
-    st.s = Math.min(route.length, st.s + st.v * dt); st.cueI = cueIndex(cues, st.s);
+    st.s = Math.min(route.length, st.s + st.v * dt); st.cueI = cueIndex(cues, st.s); sayPlace();
     const moving = st.v > 0.3 || bike.cadence > 5, rise = roadAt(route, st.s).y - y0; if (moving) { st.ride += dt; st.joules += bike.power * dt; } st.up += Math.max(0, rise); st.down += Math.max(0, -rise);
     if (run && !run.done) coach(dt); const own = guiding(run), turning = own ? { level: run.fits ? 0 : 1 + (run.want !== null && offBy(bike.level ?? run.want, run.want, bike.max) > 1), target: 0, cue: `step ${run.i}` } : !asks() ? { level: 0, target: 0, cue: 0 } : { level: bike.level, target: cues[st.cueI].level, max: bike.max, cue: st.cueI }; st.cues = own || !asks() ? [] : cues; // no gates on the road while the workout, or nobody, sets the knob
     stepFlow(st.f, { ...turning, speed: st.v, pedalling: bike.cadence > 15 || bike.power > 30 }, st.s - s0, dt);
     trend = st.f.flow - flow0; if (testing && lab.haze !== null) st.f.flow = st.flow = lab.haze;
     rec.tick(dt, moving); // standing still pauses the recording
     if (st.s >= route.length && run && !run.done && !placed(run.workout)) { // the road is shorter than the workout: ride it again. The recording carries on from where it was
-      const a = roadAt(route, route.length), b = roadAt(route, 0); for (const k of ['x', 'y', 'z']) st.shift[k] += a[k] - b[k]; st.start -= st.s; st.s = 0; st.cueI = 0; toast('End of the road. Starting it again');
+      const a = roadAt(route, route.length), b = roadAt(route, 0); for (const k of ['x', 'y', 'z']) st.shift[k] += a[k] - b[k]; st.start -= st.s; st.s = 0; st.cueI = 0; route.named = null; toast('End of the road. Starting it again');
     }
     if (st.s >= route.length) { st.over = true; if (resumes(route.kind)) setPlace(places, route.kind, null); finish(); }
   }
@@ -296,14 +303,14 @@ function advance(dt) { // one frame of riding. A test ride can run fast or slow,
   if (audio && running) audio.update(st.flow, bike.cadence, st.v, cues[st.cueI].surface === 'gravel', { rain: st.weather.rain, night: st.light.dark });
 }
 function jump(s) { // test rides only: move along the route without it counting as riding
-  if (!testing || st.over) return; const to = clamp(s, 0, route.length - 1); st.start += to - st.s; st.s = to; st.cueI = cueIndex(cues, to); st.f.cue = st.cueI; st.f.since = 0; cued = -1; hud(); panel.update();
+  if (!testing || st.over) return; const to = clamp(s, 0, route.length - 1); st.start += to - st.s; st.s = to; route.named = null; st.cueI = cueIndex(cues, to); st.f.cue = st.cueI; st.f.since = 0; cued = -1; hud(); panel.update();
 }
 const look = () => { const c = cues[st.cueI]; return { route, s: st.s, v: st.v, power: bike ? bike.power : 0, watts: bike ? bike.power : 0, heart: heart()?.bpm ?? 72, grade: roadAt(route, st.s).grade, surface: c.surface, mass: number('mass', 30, 200, 75) + 10, level: bike ? bike.level : 4, want: guiding(run) ? run.want ?? c.level : c.level, haze: st.flow, hour: st.hour, year, weather: st.weather, trend, since: st.f.since, fps: speedo.fps, cost: speedo.each }; };
 const panel = createLab($('lab'), lab, { jump, look, steep() { kind = 'steep'; planId = ''; begin(simulatedBike({ heart: true }), true); } });
 function showLab(on) { $('lab').hidden = !on; $('hud').classList.toggle('panelled', on); $('labToggle').setAttribute('aria-expanded', String(on)); $('labToggle').firstChild.textContent = on ? 'Hide' : 'Test'; if (on && testing && route) panel.update(); }
 $('labToggle').onclick = () => showLab($('lab').hidden);
 
-let hush = 0; const toast = (s) => { $('toast').textContent = s; clearTimeout(hush); hush = setTimeout(() => { $('toast').textContent = ''; }, 1800); };
+let hush = 0; const toast = (s, ms = 1800) => { $('toast').textContent = s; clearTimeout(hush); hush = setTimeout(() => { $('toast').textContent = ''; }, ms); };
 function lookFrom(eyes, tell = true) { first = eyes; $('eyes').value = first ? '1' : ''; $('view').setAttribute('aria-label', `A misty road through hills, ${first ? 'seen through the rider\'s eyes' : 'seen from behind the rider'}`); if (tell) { toast(first ? 'First-person view (V)' : 'Behind the rider (V)'); save(); } }
 $('eyes').onchange = (e) => { lookFrom(!!e.target.value, false); save(); e.target.blur(); }; lookFrom(first, false);
 function tick(now) { const dt = (now - last) / 1000; last = now; skies(riding && !running ? 0 : clamp(dt || 0, 0, 5)); if (dt > 0 && dt < 5) advance(dt); else if (dt >= 5 && rec) rec.stop(); } // a longer gap means the computer slept

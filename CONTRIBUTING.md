@@ -46,6 +46,9 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage,
 - `src/lab.js`: the test ride's controls
 - `src/sky.js`: sunrise and sunset, the colours of the light, and the weather
 - `src/land.js`: the land beside a GPX route, where hairpins bring one stretch of road close to another
+- `src/near.js`: which real villages and landmarks a GPX route passes. Everything is worked out on the device
+- `src/places.js`: the list of places, made by `tools/places.mjs`. Don't edit it by hand. It's 4.7 MB, so it's only loaded for a GPX route
+- `src/build.js`: houses, churches, castles and so on, one mesh for each 100 m of road
 - `src/render.js`: the world, drawn in WebGL2 at about 270 lines and scaled up. Tree shadows are drawn once per 100 m of road, not every frame.
 - `src/compose.js`: writes the music bar by bar, following set rules and chance
 - `src/audio.js`: plays the music, wind, rain, tyres, freewheel, birds and crickets, all synthesised

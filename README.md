@@ -10,6 +10,7 @@ Nothing to install, and you can try it without a bike.
 
 - **Your numbers, live:** heart rate, cadence, power and the distance left are at the top of the screen. Time, speed, slope and climbing are at the bottom left. You choose which ones you see.
 - **A world that keeps changing:** hills, pine woods, autumn trees and open grassland, in sun, cloud, rain or snow. When it's night where you are, it's night on the road.
+- **Your own routes, with their real villages:** add a GPX file and ride its bends and climbs, past the towns, castles and passes that are really there.
 - **Hills you can feel:** the app says when to turn your resistance up or down, or to shift gears, as the road climbs and falls. Get it right and the mist clears. Would you rather just ride? **Free ride** never asks.
 - **Every ride is kept:** see your history, fitness and best efforts, and download any ride as a FIT, TCX, GPX or CSV file.
 
@@ -19,6 +20,7 @@ No account, no subscription, no ads. Your rides stay on your own computer.
 |---|---|
 | ![Standing on the pedals on a steep climb between orange trees](docs/climb.png) | ![A fast descent in the afternoon](docs/noon.png) |
 | ![Riding at night with a headlight and fireflies](docs/night.png) | ![Riding through snow](docs/snow.png) |
+| ![Riding into Amboise on a GPX route, with its castle ahead](docs/village.png) | ![The same street at night, with lights in the windows](docs/village-night.png) |
 
 ## Start riding
 
@@ -137,7 +139,9 @@ Choose **Add a GPX route** next to **Road**, or drop the file on the page. Both 
 - Distance and hills follow the file. Heights are smoothed, because recorded ones jump about. On screen, steep roads look steeper than they are, so you can tell 5% from 15% at a glance. The numbers stay true.
 - Bends and hairpins follow the file, and the land takes its shape from the stretches of road around you. You brake for tight bends by yourself, as you would on a real descent.
 - Where the road meets itself again within about a kilometre (short laps, a loop under a bridge), the bends are opened out, because two roads can't share one place.
-- Scenery is invented, and the road is always tarmac.
+- Villages, towns, castles, churches, windmills, lighthouses and mountain passes near the road are real ones, in their real places, and their names appear as you come to them. What they look like is invented: houses take the style of the region, and landmarks beyond 60 m stand closer to the road than they do in life, so you can see them. Did you add a route before this existed? Add the file again to see its villages.
+- The list of places comes with the app, so your route is never sent anywhere to find them. Small hamlets and lesser-known sights are missing.
+- Everything else in the scenery is invented, and the road is always tarmac.
 - The file is read in your browser and isn't sent anywhere. Files with no heights give a flat ride.
 
 ## Your rides
@@ -189,5 +193,7 @@ Tell us about your bike, report a problem or suggest an idea under [Issues](http
 ## Licence
 
 [MIT](LICENSE). Velohaze isn't connected to Basic-Fit or any other maker named here.
+
+Towns and villages come from [GeoNames](https://www.geonames.org) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), packed into a smaller list. Landmarks come from [Wikidata](https://www.wikidata.org) (CC0).
 
 Riding is exercise: stop if you feel unwell, and ask a doctor first if you have a heart condition.

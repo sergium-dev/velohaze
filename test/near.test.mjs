@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { layOut, trackRoute } from '../src/gpx.js'; import { ROUTES, makeRoute } from '../src/world.js'; import { whereabouts, findNear, inventPlaces, placesOf, namesOf, builtAt } from '../src/near.js'; import { buildings, sightsOf, EACH } from '../src/build.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { layOut, trackRoute } from '../src/gpx.js'; import { ROUTES, makeRoute } from '../src/world.js'; import { makeTrip } from '../src/trip.js'; import { whereabouts, findNear, inventPlaces, placesOf, namesOf, builtAt } from '../src/near.js'; import { buildings, sightsOf, EACH } from '../src/build.js';
 const M = 111195, line = (q, every = 15) => { const out = []; for (let i = 1; i < q.length; i++) { const [a, b] = [q[i - 1], q[i]], n = Math.ceil(Math.hypot((b[0] - a[0]) * M, (b[1] - a[1]) * M * Math.cos(a[0] * Math.PI / 180)) / every); for (let j = 0; j < n; j++) out.push([a[0] + (b[0] - a[0]) * j / n, a[1] + (b[1] - a[1]) * j / n, 100]); } return out; };
 
 test('the route knows where in the world it is, to within a few metres over a long way', () => {
@@ -21,4 +21,9 @@ test('no house stands on the road, and every landmark gets its place', async () 
 for (const kind of ['first', 'valley', 'stage']) test(`${ROUTES[kind].name} has made-up villages, the same ones every time`, () => {
   const R = makeRoute(kind), near = inventPlaces(R, ROUTES[kind].villages), names = [...near.towns, ...near.marks].map((x) => x.name); assert.deepEqual(inventPlaces(makeRoute(kind), ROUTES[kind].villages), near); assert.equal(new Set(names).size, names.length, 'no name twice'); assert.equal(builtAt(near, 0), 0, 'it starts in open country'); assert.ok(builtAt(near, R.length - 150) > 0.9, 'and ends in a village');
   assert.ok(near.towns.length >= R.length / 6500 && near.marks.length >= near.towns.length / 2); assert.ok(near.built.filter((x) => x > 0.3).length / near.built.length < 0.35, 'most of it is still countryside'); for (const m of near.marks) assert.ok(m.s > 0 && m.s < R.length && Number.isFinite(m.u)); for (const [s, name] of namesOf(near)) assert.ok(Number.isFinite(s) && name);
+});
+test('roads of any length and climbing get villages, and never a name twice', () => {
+  const roads = [[1, 0], [1, 80], [3.9, 50], [4, 50], [20, 200], [100, 8000], [500, 40000]].map(([km, up]) => makeTrip('custom', { km, up }, 7)); roads.push(makeRoute('free', { km: 500, up: 7, down: 9, seed: 5 }));
+  for (const R of roads) { const near = inventPlaces(R, 46), names = [...near.towns, ...near.marks].map((x) => x.name), what = `${R.length / 1000} km`; assert.equal(new Set(names).size, names.length, what); assert.equal(builtAt(near, 0), 0, what); assert.ok(builtAt(near, R.length - 100) > 0.9, what); for (const x of [...near.towns, ...near.marks]) assert.ok(x.s >= 0 && x.s < R.length, what); }
+  assert.ok(inventPlaces(roads[5], 46).marks.some((m) => m.kind === 'P'), 'mountain passes on the long climbs'); assert.ok(!inventPlaces(roads[4], 46).marks.some((m) => m.kind === 'P'), 'none on gentle hills');
 });

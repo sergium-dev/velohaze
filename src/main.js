@@ -29,8 +29,8 @@ const opts = new URLSearchParams(location.search); // for testing: ?test&ride=st
 let saved = {}; try { saved = JSON.parse(localStorage.velohaze || '{}'); } catch {}
 const save = () => { try { localStorage.velohaze = JSON.stringify({ ...lastRide, custom: customRidden, sound: $('sound').value, trainer: $('trainer').value, hills: $('hills').value, highest: $('highest').value, flat: $('flat').value, climb: $('climb').value, mass: $('mass').value, watch: $('watch').value, maxHr: $('maxHr').value, ftp: $('ftp').value, numbers, first, hour: $('showHour').checked }); } catch {} };
 // Two roads that aren't in the list of routes: one without an end, and one made to order
-const dice = () => 1 + Math.floor(Math.random() * 89999), made = (spec, seed) => ({ ...spec, spec, seed, name: nameOf(spec), about: `${spec.up.toLocaleString('en')} m of climbing. ${feel(spec)}, about ${minutes(Math.round(guessTime(spec) / 300) * 300 || 300)}.` });
-ROUTES.free = { name: 'Free ride', km: 500, about: 'As long as you like, on a new road every time. You choose the resistance.', up: 7, down: 9, seed: Number(opts.get('seed')) || dice(), endless: true };
+const dice = () => 1 + Math.floor(Math.random() * 89999), made = (spec, seed) => ({ ...spec, spec, seed, villages: true, name: nameOf(spec), about: `${spec.up.toLocaleString('en')} m of climbing. ${feel(spec)}, about ${minutes(Math.round(guessTime(spec) / 300) * 300 || 300)}.` });
+ROUTES.free = { name: 'Free ride', km: 500, about: 'As long as you like, on a new road every time. You choose the resistance.', up: 7, down: 9, seed: Number(opts.get('seed')) || dice(), endless: true, villages: true };
 if (opts.has('test')) ROUTES.steep = STEEP; // only for test rides
 ROUTES.custom = made(tidy(saved.custom?.km ?? 20, saved.custom?.up ?? 200), saved.custom?.seed || dice());
 let customRidden = saved.custom, customAt = ''; // the road made to order that was last ridden: a kept place belongs to that one, not to one you are still choosing
@@ -78,7 +78,7 @@ function sayPlace() { // names of villages, passes and landmarks as you come to 
   const all = route.names; if (!all) return; if (route.named === null) { route.named = all.findIndex((x) => x[0] >= st.s - 1); if (route.named < 0) route.named = all.length; } let name = null; while (route.named < all.length && all[route.named][0] <= st.s) name = all[route.named++][1]; if (name) toast(name, 4000);
 }
 function reset(kind) {
-  if (route?.key !== keyOf(kind)) route = Object.assign(build(kind), { key: keyOf(kind) }); if (ROUTES[kind].villages && !route.near) { route.near = inventPlaces(route, ROUTES[kind].villages); route.names = namesOf(route.near); } view.setRoute(route); if (route.real && !route.near) settlePlaces(route); route.named = null;
+  if (route?.key !== keyOf(kind)) route = Object.assign(build(kind), { key: keyOf(kind) }); if (ROUTES[kind].villages && !route.near) { const { villages, seed } = ROUTES[kind]; route.near = inventPlaces(route, villages === true ? [50, 42, 46][seed % 3] : villages); /* other roads look like one region or another */ route.names = namesOf(route.near); } view.setRoute(route); if (route.real && !route.near) settlePlaces(route); route.named = null;
   cues = makeCues(route, wants());
   const from = placeOn(kind);
   st = { s: opts.has('at') ? clamp(Number(opts.get('at')) || 0, 0, route.length - 50) : from ? from.s : 0, before: from || nowhere(), v: 0, u: 1.1, lean: 0, crank: 0, time: 0, light: null, weather: null, flow: 0.15, cues, cueI: 0, f: newFlow(), ride: 0, joules: 0, up: 0, down: 0, start: 0, power: 0, shift: { x: 0, y: 0, z: 0 }, camera: newCamera(), pose: STILL };

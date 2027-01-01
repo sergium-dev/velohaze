@@ -118,7 +118,7 @@ This comes from the makers' help pages and other riders' reports. Of these watch
 - **Time of day** follows your device's clock: ride at night and it's night, with a moon, a headlight and fireflies. Sunrise and sunset are estimated from the date and time zone, so no location is asked for; they can be an hour or so out.
 - **Weather** starts at random and drifts every few minutes between clear, cloudy, overcast, drizzle and rain. It changes how the ride looks and sounds, not the physics.
 - **Snow** only falls where and when it's normal. A GPX route uses its own place in the world, its heights and today's date; other roads use the climate of your device's time zone. It never snows in summer. Nothing is looked up online.
-- **Villages:** the three stages pass villages, castles, abbeys, windmills and mountain passes with made-up names, and each one finishes in a village. On your own GPX routes the places are [real](#your-own-routes).
+- **Villages:** every road passes villages, castles, abbeys and windmills with made-up names, and mountain passes on the long climbs. Stages and roads made to your distance finish in a village. On your own GPX routes the places are [real](#your-own-routes).
 - Mist isn't weather: it always tells you how well the knob matches the land.
 
 ## Guided workouts

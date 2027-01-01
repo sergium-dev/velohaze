@@ -101,10 +101,11 @@ function show(quiet = false) {
   draw(); if (quiet === true) return; if (was && screen !== 'settings') { $('toHistory').focus(); return; } $(screen).querySelector('.scroll').scrollTop = 0; const at = $(focusOn) || $(`${screen}Title`); at.focus(); focusOn = null;
 }
 const draw = () => ({ connect: showConnect, ride: showRide, settings() { sumUp(); sayYou(); } })[screen]();
-for (const b of document.querySelectorAll('.back')) b.onclick = () => go(openedFrom());
+let viaRide = false; // the connect screen was opened from the ride screen, so there is something to go back to
+$('backSettings').onclick = () => go(openedFrom()); $('backConnect').onclick = () => { viaRide = false; go('connect'); }; $('backRide').onclick = () => go('ride');
 $('toSettings').onclick = () => go('settings', null, screen); $('setTrainer').onclick = () => go('settings', 'trainer', 'connect'); $('setFtp').onclick = () => go('settings', body().ftp ? 'ftp' : 'level', 'ride');
-$('toConnect').onclick = $('connectFirst').onclick = () => go('connect'); $('next').onclick = () => go('ride');
-addEventListener('keydown', (e) => { if (e.key === 'Escape' && !riding && $('history').hidden && screen === 'settings') { if (e.target.matches?.('select,input[type=number]')) e.target.blur(); else $('settings').querySelector('.back').click(); } }); // the first press only leaves the field
+$('toConnect').onclick = $('connectFirst').onclick = () => { viaRide = true; go('connect'); }; $('next').onclick = () => go('ride');
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !riding && $('history').hidden && screen === 'settings') { if (e.target.matches?.('select,input[type=number]')) e.target.blur(); else $('backSettings').click(); } }); // the first press only leaves the field
 
 // Choosing a ride
 let mine = []; const planOf = (id, k = kind) => (id === 'route' ? ROUTES[k].workout : [...BUILT_IN, ...mine].find((w) => w.id === id)) || null; // workouts: ready-made ones, files the rider has added, and one written into the chosen route's GPX file
@@ -377,7 +378,7 @@ for (const [id, does] of [['easier', () => push(-0.05)], ['harder', () => push(0
 const showHud = (on) => { $('hud').hidden = $('hud').inert = !on; };
 function stats(title, over) {
   if ($('done').hidden) cameFrom = document.activeElement; showHud(false); $('bikeMsg').textContent = bike.lost ? `${bike.name} is disconnected. Pedal to wake it, then reconnect.` : ''; $('reconnect').hidden = !bike.lost || over;
-  running = false; audio.pause(true); awake(false); $('cue').hidden = true; $('doneTitle').textContent = title; $('resume').hidden = over; $('quit').textContent = over ? 'Back to menu' : testing ? 'End test ride' : 'Stop for today';
+  running = false; audio.pause(true); awake(false); $('cue').hidden = true; $('doneTitle').textContent = title; $('done').scrollTop = 0; $('backDone').setAttribute('aria-label', over ? 'Back' : 'Back to the ride'); $('resume').hidden = over; $('quit').textContent = over ? 'Back to menu' : testing ? 'End test ride' : 'Stop for today';
   rec.stop(); if (rec.worthKeeping) keepPlace(); fillStats($('stats'), { distance: st.s - st.start, time: st.ride, joules: st.joules, up: st.up, matched: asked(st, run), guessed: bike.estimated, ...bodyTotals(rec.samples, st, body()), workout: worked(run) ? outcome(run) : null }, $('stats2')); $('pauseMore').hidden = $('numbersPause').hidden = $('keys').hidden = over; planNow(); if (!over) $('moreStats').open = $('keys').open = $('numbersPause').open = false;
   const by = over && worked(run) ? stepResults(outcome(run)) : null; $('stepBox').replaceChildren(...(by ? [by] : [])); if (by) by.open = run.workout.steps.length <= 14; const test = run?.workout.id === 'ftp-test' && run.scale > 0 ? run.log[run.workout.steps.findIndex((s) => s.open)] : null, best = test?.secs > 1190 ? Math.round(test.joules / test.secs * 0.95) : 0;
   $('ftpDone').hidden = !over || !(best >= 50 && best <= 500); $('ftpDone').firstChild.textContent = `This test puts your FTP at ${best} W.`; $('keepFtp').hidden = body().ftp === best; $('keepFtp').textContent = 'Use it'; $('keepFtp').onclick = () => { $('ftp').value = best; save(); $('keepFtp').hidden = true; $('ftpDone').firstChild.textContent = `Your FTP is now ${best} W.`; $('quit').focus(); };
@@ -422,7 +423,7 @@ $('simulate').onclick = () => begin(pretend()); $('noBike').onclick = () => { bi
 // The Connect screen. What went wrong stays there until you try again
 function say(text, wrong = false) { if ($('msg').textContent !== text) $('msg').textContent = text; $('msg').className = wrong ? 'wrong' : ''; }
 const live = (b) => (b.heardAt ? `${Math.round(b.power)} W, ${Math.round(b.cadence)} rpm${b.estimated ? '. It sends no power, so that\'s a guess' : ''}` : 'connected. Pedal to see your numbers');
-function bikeBox() { // hoisted: called from start-up on
+function bikeBox() { $('backRide').hidden = !bike && !viaRide; // hoisted: called from start-up on
   const b = bike, real = b && !b.simulated, put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; }; if (riding || testing) return; if (real) { b.tick(0.5); feelBike(0.5); }
   put('bikeState', !b ? 'Not connected yet. Pedal to wake it up.' : !real ? 'None. The arrow keys or buttons pedal for you.' : b.lost ? `Couldn't find ${b.name}` : !b.connected ? `Lost ${b.name}. Reconnecting…` : `${b.name}: ${live(b)}`);
   $('bikeGo').hidden = !real; put('bikeGo', b?.lost ? 'Reconnect' : 'Disconnect'); $('next').hidden = !b; const help = !real && (noList || !navigator.bluetooth); $('connectBike').hidden = $('connectAll').hidden = !!real || !navigator.bluetooth || help; $('connectBike').className = b ? '' : 'main'; $('bikePick').hidden = help && !b; $('again').className = b ? '' : 'main'; showHelp(help); $('noBike').hidden = !!b; gearBox();
@@ -439,6 +440,7 @@ function gearBox() {
   put('gearBike', b.simulated ? 'No bike' : b.lost || !b.connected ? `${b.name} is disconnected` : b.name); put('gearHeart', h ? `Heart rate: ${h.bpm} bpm` : monitor ? `${monitor.name}: ${monitor.connected ? 'waiting for a beat' : 'disconnected'}` : 'No heart rate monitor'); put('start', b.lost ? 'Reconnect your bike' : 'Start riding');
 }
 function showConnect() { sumUp(); bikeBox(); }
+$('backDone').onclick = () => ($('resume').hidden ? $('quit') : $('resume')).click(); // paused: to the ride. Ended: to the menu
 async function connect(all) {
   if (!audio) audio = createAudio(); // made now, while the click still counts as permission to play sound
   const bs = [$('connectBike'), $('connectAll'), $('noBike')]; for (const b of bs) b.disabled = true; say(''); const soon = setTimeout(() => say('Choose your bike from the list. Not there? Pedal to wake it up.'), 300);

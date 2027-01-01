@@ -59,7 +59,7 @@ export function createAudio(ctx = new AudioContext(), random = Math.random) {
   const glide = (p, v, s = 0.4) => p.setTargetAtTime(v, t0(), s);
   const api = {
     ctx, state: S, schedule,
-    start() { if (ctx instanceof AudioContext) ctx.resume(); S.on = true; S.barAt = t0() + 0.15; if (!api.timer && typeof setInterval !== 'undefined' && !(ctx instanceof OfflineAudioContext)) api.timer = setInterval(() => schedule(document.hidden ? 2.5 : 0.25), 60); },
+    start() { if (ctx instanceof AudioContext) ctx.resume().catch(() => {}); S.on = true; S.barAt = t0() + 0.15; if (!api.timer && typeof setInterval !== 'undefined' && !(ctx instanceof OfflineAudioContext)) api.timer = setInterval(() => schedule(document.hidden ? 2.5 : 0.25), 60); },
     pause(p) { S.on = !p; glide(master.gain, p ? 0 : api.volume, 0.15); if (!p) S.barAt = t0() + 0.15; },
     volume: 0.8, setVolume(v) { api.volume = v; glide(master.gain, S.on ? v : 0, 0.05); },
     setMode(m) { S.mode = m; S.compose = GENRES[m] ? composer(m, random) : null; S.bar = null; S.barAt = t0() + 0.15; glide(vinyl.g.gain, m === 'lofi' ? 0.012 : 0); glide(music.gain, GENRES[m] ? 0.55 : 0, 0.2); glide(nature.gain, m === 'off' ? 0 : GENRES[m] ? 0.45 : 2, 0.2); },

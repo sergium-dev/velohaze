@@ -38,3 +38,7 @@ test('every sound can be chosen while riding', async ({ page }) => {
   await page.goto('/#ride'); await page.locator('#simulate').click();
   for (const mode of ['ambient', 'synthwave', 'nature', 'off', 'lofi']) { await page.evaluate((m) => { const s = document.getElementById('sound2'); s.value = m; s.dispatchEvent(new Event('change')); }, mode); await page.waitForTimeout(250); expect(await page.evaluate(() => window.velohaze.audio.state.mode)).toBe(mode); }
 });
+test('a computer without sound rides just the same', async ({ page }) => { // the browser then never gets its sound going
+  await page.addInitScript(() => { window.tries = 0; AudioContext.prototype.resume = () => { window.tries++; return Promise.reject(new DOMException('Navigated away from page', 'InvalidStateError')); }; });
+  await page.goto('/#ride'); await page.locator('#simulate').click(); await riding(page); expect(await page.evaluate(() => window.tries)).toBeGreaterThan(0);
+});

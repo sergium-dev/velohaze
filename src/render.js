@@ -1,9 +1,9 @@
 // The world, drawn with WebGL2 at about 270 lines and scaled up. Every shape is generated here; there are no image or model files.
 import { STEP, noise, mix, clamp, smooth, rng, roadAt } from './world.js';
-import { shownSlope } from './camera.js';
-const CH = 100, AHEAD = 9, BEHIND = 1; // chunk length in metres, chunks kept ahead and behind
+import { drawnRoute, shownSlope } from './camera.js';
+import { CH, N, US, WIDE, landFor, shown } from './land.js';
+const AHEAD = 9, BEHIND = 1; // chunks kept ahead and behind
 const NEAR = 1, DETAIL = 60; // chunks ahead with grass, bushes and rocks; metres within which trees are fully detailed
-const US = [-150, -115, -85, -62, -45, -32, -22, -15, -10, -6.5, -4.2, -3, 0, 3, 4.2, 6.5, 10, 15, 22, 32, 45, 62, 85, 115, 150];
 const SHADE = [512, 96, 120]; // a stretch's shadow picture: pixels, metres across, metres along
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 // The look, written into the shaders as constants so it costs nothing to use. The light itself comes from sky.js.
@@ -23,10 +23,12 @@ vec3 sky(vec3 d){
   float s=max(dot(d,uDir),0.),s2=s*s,s6=s2*s2*s2,s24=s6*s6*s6*s6; vec3 g=uSun*(s6*.30+s24*s24*.42)*uGlow;
   return 1.-(1.-c)*(1.-min(g,1.)); // light adds up without burning out to white
 }
+vec3 valley(vec3 c,vec3 d,float k){ // on a steep descent you look down into the valley: fields and woods (k), far below
+  return mix(c,mix(mix(GRASSB*.55,GRASSA,smoothstep(.36,.6,k))*(uAmb+uSun*.55),uFar,.35),smoothstep(-.03,-.3,d.y)*.72*(1.-uHaze)); }
 vec3 fogged(vec3 c,vec3 p){ // things fade first to the colour of the middle distance, then into the sky
   float l=length(p); vec3 d=p/max(l,.001);
   float f=1.-exp(-pow(l*uDens,1.35)); f=max(f,(1.-exp(-l*uDens*3.))*smoothstep(-1.,-POOL,p.y)*(.6+2.4/POOL)); // mist pools in the valleys
-  vec3 s=sky(normalize(vec3(d.x,max(d.y,0.)*.5+.02,d.z)));
+  vec3 s=valley(sky(normalize(vec3(d.x,max(d.y,0.)*.5+.02,d.z))),d,.47);
   return mix(c,mix(mix(uFar,s,.35),s,smoothstep(.15,.9,f)),f);
 }`;
 const LIT = `
@@ -42,20 +44,20 @@ const FLAT = 'vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(dot(n,vP)>0.) n=-n;
 const BARS = `layout(location=0)in vec3 a;layout(location=1)in vec3 p;layout(location=2)in vec3 q;layout(location=3)in vec2 w;layout(location=4)in vec4 c;uniform mat4 uVP;uniform int uRiders;uniform float uUnder;out vec3 vP;out vec4 vC;out float vD;
 void main(){vec3 d=q-p,y=normalize(d+vec3(1e-5)),f=abs(y.y)>.97?vec3(0,0,1):vec3(0,1,0),x=normalize(cross(f,y)),z=cross(y,x);vP=p+d*a.y+x*a.x*w.x+z*a.z*w.y;vC=c;vD=gl_InstanceID<uRiders?uUnder:0.;gl_Position=c.a>1.5?vec4(2.,2.,2.,1.):uVP*vec4(vP,1.);}`; // glow 2 = casts a shadow but isn't drawn
 // c.a says what a corner belongs to: 0 fixed colour, 1 leaf, 2 grass. c.r is how light it is.
-const PLANTS = `layout(location=0)in vec3 a;layout(location=1)in vec4 c;layout(location=2)in vec4 i;layout(location=3)in vec4 t;uniform mat4 uVP;uniform vec3 uOff;uniform float uTime2;out vec3 vP,vC,vL;out float vF;
+const PLANTS = `layout(location=0)in vec3 a;layout(location=1)in vec4 c;layout(location=2)in vec4 i;layout(location=3)in vec4 t;uniform mat4 uVP;uniform vec3 uOff;uniform float uTime2,uGone;out vec3 vP,vC,vL;out float vF;
 void main(){float s=sin(t.x),k=cos(t.x);vec3 p=a*vec3(i.w*t.z,i.w,i.w*t.z);p=vec3(p.x*k-p.z*s,p.y,p.x*s+p.z*k);vL=p/i.w;
-p.x+=sin(uTime2*1.3+i.x*.3+i.z*.2)*.03*p.y*min(c.a,1.);vP=p+i.xyz+uOff;float v=t.y;vF=c.a+t.w*4.;
+p.x+=sin(uTime2*1.3+i.x*.3+i.z*.2)*.03*p.y*min(c.a,1.);vec3 o=i.xyz+uOff;o.y-=uGone*smoothstep(150.,300.,length(o.xz));vP=p+o;float v=t.y;vF=c.a+t.w*4.;
 vec3 leaf=v<.62?mix(GREENA,GREENB,v/.62):v<.85?mix(WARMA,WARMB,(v-.62)/.23):mix(BLOOMA,BLOOMB,(v-.85)/.15);
 vec3 grass=mix(GRASSA,GRASSB,fract(v)); vec3 tip=v<1.?grass*1.22:v<2.?BLOOMB:v<3.?WARMA*1.15:PAINT; // whole numbers above 0 are flowers
 vC=c.a<.5?c.rgb:c.a<1.5?leaf*(.45+.85*c.r):mix(grass*.8,tip,c.r); gl_Position=uVP*vec4(vP,1.);}`;
 const FULL = 'out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,.99999,1.);}';
 
 const P = {
-  terrain: [`layout(location=0)in vec3 a;layout(location=2)in vec3 r;layout(location=3)in vec3 m;uniform mat4 uVP;uniform vec3 uOff;uniform vec4 uTurn;out vec3 vP,vR,vN;out vec2 vS;void main(){vS=vec2(dot(a.xz,uTurn.xy)/ACROSS+.5,(dot(a.xz,uTurn.zw)+10.)/ALONG);vP=a+uOff;vR=r;vN=m;gl_Position=uVP*vec4(vP,1.);}`,
-    `in vec3 vP,vR,vN;in vec2 vS;out vec4 o;uniform sampler2D uShade;uniform float uWet;${NOISE}${SKY}${LIT}
-void main(){float dark=texture(uShade,vS).r*smoothstep(.5,.42,abs(vS.x-.5)); vec3 n=normalize(mix(normalize(vN),normalize(cross(dFdx(vP),dFdy(vP)))*sign(cross(dFdx(vP),dFdy(vP)).y),FACET*.5)); float l=length(vP),near=1.-smoothstep(18.,70.,l),x=vR.x,s=vR.y;
+  terrain: [`layout(location=0)in vec3 a;layout(location=2)in vec3 r;layout(location=3)in vec3 m;uniform mat4 uVP;uniform vec3 uOff,uMove;uniform float uGone;uniform vec4 uTurn;out vec3 vP,vR,vN;out vec2 vS;void main(){vS=vec2((dot(a.xz,uTurn.xy)+uMove.x)/ACROSS+.5,(dot(a.xz,uTurn.zw)+uMove.y+10.)/ALONG);vP=a+uOff;vP.y-=uGone*smoothstep(150.,300.,length(vP.xz));vR=r;vN=m;gl_Position=uVP*vec4(vP,1.);}`,
+    `in vec3 vP,vR,vN;in vec2 vS;out vec4 o;uniform sampler2D uShade;uniform float uWet;uniform vec3 uMove;${NOISE}${SKY}${LIT}
+void main(){float dark=texture(uShade,vS).r*smoothstep(.5,.42,max(abs(vS.x-.5),abs(vS.y-.5)*uMove.z)); vec3 n=normalize(mix(normalize(vN),normalize(cross(dFdx(vP),dFdy(vP)))*sign(cross(dFdx(vP),dFdy(vP)).y),FACET*.5)); float l=length(vP),near=1.-smoothstep(18.,70.,l),x=vR.x,s=vR.y;
   float big=n2(vec2(x*.16,s*.09)),tuft=n2(vec2(x*5.,s*2.6))*.6+n2(vec2(x*2.1,s*1.1)+30.)*.4,fine=h2(floor(vec2(x*7.,s*3.)));
-  vec3 c=mix(GRASSA,GRASSB,smoothstep(.2,.8,n2(vec2(x,s)*.03+7.)*.6+big*.4)); c=mix(c,FLOOR,smoothstep(18.,50.,abs(x))*.7); c*=1.+(smoothstep(.45,.6,tuft)-.5)*.26*near;
+  vec3 c=mix(GRASSA,GRASSB,smoothstep(.2,.8,n2(vec2(x,s)*.03+7.)*.6+big*.4)); c=mix(c,FLOOR,smoothstep(18.,50.,abs(x))*(.7-.35*uMove.z)); c*=1.+(smoothstep(.45,.6,tuft)-.5)*.26*near;
   float edge=abs(x)+(n2(vec2(s*1.1,sign(x)*9.))-.5)*.5+(fine-.5)*.22*near; // a ragged verge, not a ruled line
   c=mix(c,DIRT*(1.+(fine-.5)*.18*near),smoothstep(4.4,3.3,edge)*.85);
   c=mix(c,WHITE,uWhite*smoothstep(.12,.42,tuft*.6+big*.4)); float gloss=0.,rough=(tuft-.5)*.3*near*step(3.,edge);
@@ -72,8 +74,8 @@ void main(){${FLAT} float D=step(3.5,vF),K=vF-D*4.; vec3 r=K>1.5?vec3(0,1,0):nor
   n=normalize(mix(n,r,leaf*(1.-FACET))); vec3 c=mix(vC*(1.+(clump-.5)*.3*k),WHITE,uWhite*smoothstep(.05,.5,n.y+(clump-.5)*.5)*(K>1.5?.55:.92)); o=vec4(fogged(shade(c,n,vP,leaf,(clump-.5)*.45*k,D),vP),1.);}`],
   bars: [BARS, `in vec3 vP;in vec4 vC;in float vD;out vec4 o;${SKY}${LIT}void main(){${FLAT}o=vec4(fogged(mix(shade(vC.rgb,n,vP,.35,0.,vD),vC.rgb,vC.a),vP*(1.-.55*vC.a)),1.);}`],
   // trees pressed flat along the light, seen from above: drawn once for each stretch of road
-  bake: [`layout(location=0)in vec3 a;layout(location=2)in vec4 i;layout(location=3)in vec4 t;uniform vec3 uFrom;uniform vec4 uTurn;uniform vec2 uLean;
-void main(){float s=sin(t.x),k=cos(t.x);vec3 p=a*vec3(i.w*t.z,i.w,i.w*t.z);vec2 g=vec2(p.x*k-p.z*s,p.x*s+p.z*k)+i.xz+uFrom.xz+uLean*max(p.y,0.);gl_Position=vec4(dot(g,uTurn.xy)/ACROSS*2.,(dot(g,uTurn.zw)+10.)/ALONG*2.-1.,0.,1.);}`, 'out vec4 o;void main(){o=vec4(1.);}'],
+  bake: [`layout(location=0)in vec3 a;layout(location=2)in vec4 i;layout(location=3)in vec4 t;uniform vec3 uFrom,uMove;uniform vec4 uTurn;uniform vec2 uLean;
+void main(){float s=sin(t.x),k=cos(t.x);vec3 p=a*vec3(i.w*t.z,i.w,i.w*t.z);vec2 g=vec2(p.x*k-p.z*s,p.x*s+p.z*k)+i.xz+uFrom.xz+uLean*max(p.y,0.);gl_Position=vec4((dot(g,uTurn.xy)+uMove.x)/ACROSS*2.,(dot(g,uTurn.zw)+uMove.y+10.)/ALONG*2.-1.,0.,1.);}`, 'out vec4 o;void main(){o=vec4(1.);}'],
   // the rider pressed flat onto the road
   under: [BARS.replace('gl_Position=c.a>1.5?vec4(2.,2.,2.,1.):uVP*vec4(vP,1.);', 'vec3 g=vP-uLean*max(dot(vP-uRoad,uUp),0.)/dot(uLean,uUp); g+=uUp*(.03-dot(g-uRoad,uUp)); gl_Position=uVP*vec4(g,1.);').replace('uniform mat4 uVP;', 'uniform mat4 uVP;uniform vec3 uLean,uRoad,uUp;'), 'uniform vec3 uTint;out vec4 o;void main(){o=vec4(uTint,1.);}'],
   // rain as streaks, snow as dots, in a box that moves with you. No buffers: every drop's place comes from its number
@@ -93,6 +95,7 @@ void main(){vec2 w=v*2.-1.;vec3 d=normalize(uZ+uX*w.x*uTan.x+uY*w.y*uTan.y);vec3
   float a=fract(az/6.2831853+.5);vec4 R=textureLod(uRidge,vec2(a,.5),0.),E=textureLod(uRidge,vec2(a+.0022,.5),0.)-textureLod(uRidge,vec2(a-.0022,.5),0.);
   if(d.y<.24){vec3 low=sky(normalize(vec3(d.x,.03,d.z)));float rock=n2(vec2(az*34.,d.y*70.))-.5;for(int i=0;i<4;i++){float f=float(i),top=(.21-f*.05)*R[i]+.015;
     if(d.y<top){float g=smoothstep(top,-.02,d.y),lit=smoothstep(-.05,.16,E[i]*1.6*sign(-uKey.x)+rock*.16)*(1.-g)*(f<3.?1.:.3); vec3 m=mix(uFar*(.92-f*.10),uHor,.42-f*.12)+uSun*lit*.13*min(uGlow,1.);c=mix(mix(m,mix(uHor,low,.5),g*.8),low,uHaze*.92);}}}
+  if(d.y<-.02){vec2 q=d.xz/-d.y;c=valley(c,d,n2(q*2.6+9.)*.6+n2(q*7.)*.4);}
   o=vec4(c,0.);}`],
   post: [FULL, `in vec2 v;out vec4 o;uniform sampler2D uT;uniform vec3 uSun,uSunAt;uniform float uClear;
 const float B[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
@@ -133,6 +136,13 @@ function plantMeshes() { // position, colour, and what the corner belongs to (se
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 
+// The smallest box around points that sit every `each` numbers in a list, from one point to another: [x, x, y, y, z, z]
+function boxOf(v, each, from, to, wide = 0) { const b = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9]; for (let i = from; i < to; i++) for (let j = 0; j < 3; j++) { const x = v[i * each + j], w = wide ? v[i * each + 3] * (j === 1 ? 1.1 : wide) : 0; if (x - w < b[j * 2]) b[j * 2] = x - w; if (x + w > b[j * 2 + 1]) b[j * 2 + 1] = x + w; } return b; }
+function inView(M, b, ox, oy, oz) { // false when a box lies wholly to the left, right or behind, so there's no need to draw it
+  for (const side of [1, -1, 0]) { const p = [0, 1, 2, 3].map((i) => M[i * 4 + 3] + side * M[i * 4]); if (p[3] + (p[0] * (ox + b[p[0] > 0 ? 1 : 0])) + (p[1] * (oy + b[p[1] > 0 ? 3 : 2])) + (p[2] * (oz + b[p[2] > 0 ? 5 : 4])) < 0) return false; }
+  return true;
+}
+
 export function createRenderer(canvas) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
   if (!gl) throw new Error('This browser can\'t draw the world. Try an up-to-date Chrome, Edge, Safari or Firefox.');
@@ -150,8 +160,8 @@ export function createRenderer(canvas) {
   const empty = gl.createVertexArray();
   { const { n, ridges, W } = bakes(), put = (unit, form, w, h, f, data) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texStorage2D(gl.TEXTURE_2D, 1, form, w, h); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, f, gl.UNSIGNED_BYTE, data); for (const p of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, p, gl.LINEAR); }; put(3, gl.R8, 256, 256, gl.RED, n); put(4, gl.RGBA8, W, 1, gl.RGBA, ridges); gl.activeTexture(gl.TEXTURE0); }
   // shared index buffer for one terrain chunk
-  const cols = US.length, rows = CH / STEP + 1, idx = []; for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) { const a = r * cols + c, b = a + cols; (c < 12) ? idx.push(a, b, a + 1, a + 1, b, b + 1) : idx.push(a, b, b + 1, a, b + 1, a + 1); }
-  const ib = gl.createBuffer(); gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  const cols = US.length, rows = N + 1, grid = (rows) => { const idx = []; for (let r = 0; r < rows - 1; r++) for (let c = 0; c < cols - 1; c++) { const a = r * cols + c, b = a + cols; (c < 12) ? idx.push(a, b, a + 1, a + 1, b, b + 1) : idx.push(a, b, b + 1, a, b + 1, a + 1); }
+    const ib = gl.createBuffer(); gl.bindVertexArray(null); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW); return { ib, n: idx.length }; }, grids = [null, grid(N + 1), grid(2 * N + 1)]; // the second has rows twice as close, for hairpins
   // dynamic boxes: rider, lanterns, birds
   const box = []; { const f = [[0, 1, 2], [1, 0, 2], [2, 0, 1]]; for (const s of [-1, 1]) for (const [ax, u, w] of f) { const q = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]; for (const [a, b] of q) { const p = [0, 0, 0]; p[ax] = s * .5; p[u] = a * .5; p[w] = b * .5; p[1] += .5; box.push(...p); } } }
   const MAXB = 900, bars = new Float32Array(MAXB * 12), barVAO = gl.createVertexArray(); gl.bindVertexArray(barVAO); vbuf(new Float32Array(box)); attr(0, 3, 3, 0); const barBuf = vbuf(bars, gl.DYNAMIC_DRAW); attr(1, 3, 12, 0, 1); attr(2, 3, 12, 3, 1); attr(3, 2, 12, 6, 1); attr(4, 4, 12, 8, 1);
@@ -181,17 +191,20 @@ export function createRenderer(canvas) {
   }
   function gravelAt(s) { let a = 0, b = R.segs.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (R.segs[m].s <= s) a = m; else b = m - 1; } return R.segs[a].surface === 'gravel' ? 1 : 0; }
   function buildChunk(k) {
-    const i0 = k * CH / STEP, ox = R.X[i0], oy = R.Y[i0], oz = R.Z[i0], v = new Float32Array(rows * cols * 9); let o = 0;
-    const at = (r, c) => { const i = clamp(i0 + r, 0, R.n - 1), h = R.H[i], u = US[c]; return [R.X[i] + Math.cos(h) * u, ground(i, u), R.Z[i] + Math.sin(h) * u]; }, G = Array.from({ length: rows + 2 }, (_, r) => US.map((_, c) => at(r - 1, c)));
-    for (let r = 0; r < rows; r++) { const i = Math.min(i0 + r, R.n - 1), s = i * STEP, gv = gravelAt(s), ext = i === 0 ? 40 : 0;
+    const i0 = k * CH / STEP, ox = R.X[i0], oy = R.Y[i0], oz = R.Z[i0], land = R.real ? landFor(R, k) : null, fine = land ? land.fine : 1, rows = N * fine + 1, side0 = land ? WIDE : US, v = new Float32Array(rows * cols * 9); let o = 0;
+    const at = (r, c) => { const i = clamp(i0 + r, 0, R.n - 1), h = R.H[i], u = US[c]; return [R.X[i] + Math.cos(h) * u, ground(i, u), R.Z[i] + Math.sin(h) * u]; }, G = land ? land.at : Array.from({ length: rows + 2 }, (_, r) => US.map((_, c) => at(r - 1, c)));
+    for (let r = 0; r < rows; r++) { const i = Math.min(i0 + Math.floor(r / fine), R.n - 1), s = i * STEP, gv = gravelAt(s), ext = k + r === 0 ? 40 : 0;
       for (let c = 0; c < cols; c++) { const [x, y, z] = G[r + 1][c], n = norm(cross(sub(G[r + 1][Math.min(c + 1, cols - 1)], G[r + 1][Math.max(c - 1, 0)]), sub(G[r + 2][c], G[r][c])));
-        v.set([x - ox, y - oy, z - oz + ext, US[c], (k * CH) % 6400 + r * STEP - ext, gv, ...n], o); o += 9; } }
-    const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const bufs = [vbuf(v)]; attr(0, 3, 9, 0); attr(2, 3, 9, 3); attr(3, 3, 9, 6); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+        if (land) { const p = G[r + 1][c]; if (n[1] < 0) for (let j = 0; j < 3; j++) n[j] = -n[j]; v.set([x - ox - Math.sin(R.H[i]) * ext, y - oy - p[4], z - oz + Math.cos(R.H[i]) * ext, p[3], (k * CH) % 6400 + r * STEP / fine - ext, gv, ...n], o); } // where the road folds, rows can run backwards
+        else v.set([x - ox, y - oy, z - oz + ext, US[c], (k * CH) % 6400 + r * STEP - ext, gv, ...n], o);
+        o += 9; } }
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao); const bufs = [vbuf(v)]; attr(0, 3, 9, 0); attr(2, 3, 9, 3); attr(3, 3, 9, 6); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, grids[fine].ib);
     // plants
     const q = rng(R.seed * 7919 + k), lists = meshes.map((_, m) => (m < 2 ? [[], []] : [])), s0 = k * CH, dens = smooth(0.25, 0.7, noise(s0 / 520, R.seed + 3)), warm = smooth(0.5, 0.75, noise(s0 / 900, R.seed + 5)), blossom = smooth(0.68, 0.8, noise(s0 / 1300, R.seed + 6));
-    const put = (m, u, along, size, tint, fat = 1) => { const f = along / STEP, r = Math.min(Math.floor(f), rows - 2), t = f - r, i = Math.min(i0 + r, R.n - 2), h = mix(R.H[i], R.H[i + 1], t), x = mix(R.X[i], R.X[i + 1], t) + Math.cos(h) * u, z = mix(R.Z[i], R.Z[i + 1], t) + Math.sin(h) * u;
+    const put = (m, u, along, size, tint, fat = 1) => { const f = along / STEP * fine, r = Math.min(Math.floor(f), rows - 2), t = f - r, i = Math.min(i0 + r, R.n - 2), h = mix(R.H[i], R.H[i + 1], t), c = side0.reduce((a, x, j) => (x < u && j < cols - 1 ? j : a), 0), w = (u - side0[c]) / (side0[c + 1] - side0[c]); let x = mix(R.X[i], R.X[i + 1], t) + Math.cos(h) * u, z = mix(R.Z[i], R.Z[i + 1], t) + Math.sin(h) * u, y;
       // height of the drawn triangle, so nothing floats
-      let c = 0; while (c < cols - 2 && US[c + 1] < u) c++; const w = (u - US[c]) / (US[c + 1] - US[c]), y = mix(mix(ground(i, US[c]), ground(i, US[c + 1]), w), mix(ground(i + 1, US[c]), ground(i + 1, US[c + 1]), w), t);
+      if (land) { const a = r + 1, b = r + 2; if (c < Math.max(land.own[a][0], land.own[b][0]) || c + 1 > Math.min(land.own[a][1], land.own[b][1])) { q(); if (m === 2) q(); return; } /* nearer to another stretch of road: that one grows its own */ [x, y, z] = [0, 1, 2].map((j) => mix(mix(G[a][c][j], G[a][c + 1][j], w), mix(G[b][c][j], G[b][c + 1][j], w), t)); }
+      else y = mix(mix(ground(i, US[c]), ground(i, US[c + 1]), w), mix(ground(i + 1, US[c]), ground(i + 1, US[c + 1]), w), t);
       (m < 2 ? lists[m][+(along >= CH / 2)] : lists[m]).push(x - ox, y - oy - 0.05 * size, z - oz, size, q() * 6.28, m === 2 ? tint + .25 + q() * .5 : tint, fat, 0); };
     const side = () => (q() < 0.5 ? -1 : 1);
     for (let i = Math.round(60 + 210 * dens); i > 0; i--) { const a = 7.5 + 130 * q() ** 1.5, leafy = q() < 0.16 + 0.55 * warm, tint = leafy ? (q() < warm ? mix(.62, .84, q()) : q() * .6) : q() * .5; if (a < 13 && q() < 0.5) continue; put(leafy ? 1 : 0, side() * a, q() * CH, leafy ? 5 + q() * 5 : 6 + q() * 10, q() < blossom * 0.7 && leafy ? .86 + q() * .13 : tint, 0.75 + q() * 0.45); }
@@ -200,10 +213,16 @@ export function createRenderer(canvas) {
     for (let i = 0; i < 40; i++) put(4, side() * (5 + 45 * q() ** 1.4), q() * CH, 0.6 + q() * 1.3, q() < warm ? .62 + q() * .2 : q() * .5);
     const plants = lists.map((parts, m) => { const [one, two] = m < 2 ? parts : [parts, []], list = new Float32Array([...one, ...two]); if (!list.length) return null; const data = vbuf(list); bufs.push(data);
       const vao = (d, from = 0) => { const a = gl.createVertexArray(); gl.bindVertexArray(a); gl.bindBuffer(gl.ARRAY_BUFFER, d.b); attr(0, 3, 7, 0); attr(1, 4, 7, 3); gl.bindBuffer(gl.ARRAY_BUFFER, data); attr(2, 4, 8, from, 1); attr(3, 4, 8, from + 4, 1); return a; }, { m: full, far } = meshes[m];
-      return { m, list, data, n: list.length / 8, halves: [one.length / 8, two.length / 8], a: [vao(full), m < 2 && vao(full, one.length)], far: far && [vao(far), vao(far, one.length)] }; }).filter(Boolean); // full detail for each half, simple for each half
-    const h = R.H[Math.min(i0 + rows / 2 | 0, R.n - 1)], shade = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shade); gl.texStorage2D(gl.TEXTURE_2D, 8, gl.R8, SHADE[0], SHADE[0]); for (const [p, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, x); gl.activeTexture(gl.TEXTURE0);
-    gl.bindVertexArray(null); return { k, ox, oy, oz, vao, plants, bufs, shade, turn: [Math.cos(h), Math.sin(h), Math.sin(h), -Math.cos(h)], key: null };
+      return { m, list, data, n: list.length / 8, halves: [one.length / 8, two.length / 8], box: m < 2 ? [boxOf(list, 8, 0, one.length / 8, .6), boxOf(list, 8, one.length / 8, list.length / 8, .6)] : [boxOf(list, 8, 0, list.length / 8, 2.6)], a: [vao(full), m < 2 && vao(full, one.length)], far: far && [vao(far), vao(far, one.length)] }; }).filter(Boolean); // full detail for each half, simple for each half
+    let h = R.H[Math.min(i0 + rows / 2 | 0, R.n - 1)], move = [0, 0, 0], spots = null; if (land) { [h, move] = frame(i0, ox, oz); spots = [N / 4, N * 3 / 4].map((j) => { const i = Math.min(i0 + j, R.n - 1); return [R.X[i], R.Z[i]]; }); }
+    const shade = gl.createTexture(); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shade); gl.texStorage2D(gl.TEXTURE_2D, 8, gl.R8, SHADE[0], SHADE[0]); for (const [p, x] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, p, x); gl.activeTexture(gl.TEXTURE0);
+    gl.bindVertexArray(null); return { k, box: boxOf(v, 9, 0, rows * cols), ox, oy, oz, vao, plants, bufs, shade, turn: [Math.cos(h), Math.sin(h), Math.sin(h), -Math.cos(h)], move, spots, count: grids[fine].n, key: null };
   }
+  function frame(i0, ox, oz) { // a shadow picture that fits a stretch of road, however it folds: its direction, and how far to move it
+    const P = []; for (let j = 0; j <= N; j++) { const i = Math.min(i0 + j, R.n - 1); P.push([R.X[i] - ox, R.Z[i] - oz]); } const mx = P.reduce((a, p) => a + p[0], 0) / P.length, mz = P.reduce((a, p) => a + p[1], 0) / P.length; let xx = 0, zz = 0, xz = 0; for (const [x, z] of P) { xx += (x - mx) ** 2; zz += (z - mz) ** 2; xz += (x - mx) * (z - mz); }
+    const a = Math.atan2(2 * xz, xx - zz) / 2, h = a + Math.PI / 2, mid = (f) => { const v = P.map(f); return (Math.min(...v) + Math.max(...v)) / 2; }, c = Math.cos(h), s = Math.sin(h); return [h, [-mid(([x, z]) => x * c + z * s), SHADE[2] / 2 - 10 - mid(([x, z]) => x * s - z * c), 1]];
+  }
+  const beside = (c) => [...chunks.values()].filter((d) => Math.abs(d.k - c.k) < 2 || c.spots && c.spots.some((a) => d.spots.some((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 90))); // stretches whose trees can throw shadows here
   function shadedBy(c, x, z) { // is this spot, in metres from the stretch's start, in a tree's shadow?
     const lx = -KEY[0] / KEY[1], lz = -KEY[2] / KEY[1], l2 = lx * lx + lz * lz, l = Math.sqrt(l2);
     for (const p of c.plants) if (p.m < 2) for (let i = 0, L = p.list; i < L.length; i += 8) { const S = L[i + 3], dx = x - L[i], dz = z - L[i + 2]; if (Math.abs(dx) > 40 || Math.abs(dz) > 40) continue; const h = (dx * lx + dz * lz) / l2 / S, off = Math.abs(dx * lz - dz * lx) / l / S; if (p.m ? h > .42 && h < .96 && off < .27 : h > 0 && h < 1 && off < .25 * (1 - h)) return true; }
@@ -211,17 +230,17 @@ export function createRenderer(canvas) {
   }
   function bake(c) { // draw this stretch's shadows, including those thrown by its neighbours' trees
     c.key = KEY; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, bakeBuf); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c.shade, 0); gl.viewport(0, 0, SHADE[0], SHADE[0]); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    const { p, u } = prog.bake; gl.useProgram(p); gl.uniform4fv(u.uTurn, c.turn); gl.uniform2f(u.uLean, -KEY[0] / KEY[1], -KEY[2] / KEY[1]);
-    for (const k of [c.k - 1, c.k, c.k + 1]) { const from = chunks.get(k); if (!from) continue; gl.uniform3f(u.uFrom, from.ox - c.ox, 0, from.oz - c.oz); for (const pl of from.plants) if (pl.m !== 2) { gl.bindVertexArray((pl.far || pl.a)[0]); gl.drawArraysInstanced(gl.TRIANGLES, 0, (meshes[pl.m].far || meshes[pl.m].m).n, pl.n); } }
+    const { p, u } = prog.bake; gl.useProgram(p); gl.uniform4fv(u.uTurn, c.turn); gl.uniform3fv(u.uMove, c.move); gl.uniform2f(u.uLean, -KEY[0] / KEY[1], -KEY[2] / KEY[1]);
+    for (const from of beside(c)) { gl.uniform3f(u.uFrom, from.ox - c.ox, 0, from.oz - c.oz); for (const pl of from.plants) if (pl.m !== 2) { gl.bindVertexArray((pl.far || pl.a)[0]); gl.drawArraysInstanced(gl.TRIANGLES, 0, (meshes[pl.m].far || meshes[pl.m].m).n, pl.n); } }
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, c.shade); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE0);
     const grass = c.plants.find((x) => x.m === 2); if (grass) { const L = grass.list; for (let i = 0; i < L.length; i += 8) L[i + 7] = shadedBy(c, L[i], L[i + 2]) ? 1 : 0; gl.bindVertexArray(null); gl.bindBuffer(gl.ARRAY_BUFFER, grass.data); gl.bufferSubData(gl.ARRAY_BUFFER, 0, L); }
   }
   const drop = (c) => { gl.deleteVertexArray(c.vao); gl.deleteTexture(c.shade); for (const p of c.plants) { for (const a of [...p.a, ...p.far || []]) if (a) gl.deleteVertexArray(a); } for (const b of c.bufs) gl.deleteBuffer(b); };
-  function setRoute(route) { for (const c of chunks.values()) drop(c); chunks.clear(); R = route; }
+  function setRoute(route) { for (const c of chunks.values()) drop(c); chunks.clear(); R = drawnRoute(route); span = null; }
 
   // camera and rider, in metres relative to the camera so 300 km from the start is as steady as the first metre
   const cam = { x: 0, y: 0, z: 0 }, A = {}, B = {}, C = {};
-  let riders = 0, turn = 0, shaded = 0, under = 0; // boxes that make up the rider, and how much a tree is shading them
+  let span = null, spanAt = 0, riders = 0, turn = 0, shaded = 0, under = 0; // boxes that make up the rider, and how much a tree is shading them
   function frameOf(st, rock = 0) { // the rider's own directions: forward, up and right. rock = the bike swinging under a rider who stands up
     const tip = st.lean + rock, f = norm([Math.sin(A.heading), A.grade / 100, -Math.cos(A.heading)]), r0 = [Math.cos(A.heading), 0, Math.sin(A.heading)], up0 = norm(cross(r0, f)), up = norm(up0.map((x, i) => x * Math.cos(tip) + r0[i] * Math.sin(tip)));
     return { f, r0, up0, up, r: norm(cross(f, up)) };
@@ -274,8 +293,9 @@ export function createRenderer(canvas) {
     const env = (g) => { const { p, u } = prog[g]; gl.useProgram(p); for (const [name, at, type] of u.all || []) { const x = all[name]; if (x === undefined) continue; if (type === gl.FLOAT) gl.uniform1f(at, x); else if (type === gl.FLOAT_VEC3) gl.uniform3fv(at, x); else gl.uniformMatrix4fv(at, false, x); } return u; };
 
     const k0 = Math.floor(s / CH), last = Math.floor((R.n - 2) * STEP / CH) - 1; let made = 0;
-    for (const [k, c] of chunks) if (k < k0 - BEHIND || k > k0 + AHEAD) { drop(c); chunks.delete(k); }
-    for (let k = Math.max(0, k0 - BEHIND); k <= Math.min(last, k0 + AHEAD); k++) if (!chunks.has(k) && (made < 1 || k <= k0 + 2)) { chunks.set(k, buildChunk(k)); for (const j of [k - 1, k + 1]) if (chunks.has(j)) chunks.get(j).key = null; made++; } // at most one far chunk per frame
+    if (!span || !R.real || spanAt !== Math.floor(s / 10)) { spanAt = Math.floor(s / 10); span = R.real ? shown(R, s, A.x, A.z, k0 - BEHIND, k0 + AHEAD) : [Math.max(0, k0 - BEHIND), Math.min(last, k0 + AHEAD)]; }
+    for (const [k, c] of chunks) if (k < span[0] || k > span[1]) { drop(c); chunks.delete(k); }
+    const build = (k) => { if (chunks.has(k) || made && (k > k0 + 2 || k < k0 - BEHIND)) return; const c = buildChunk(k); chunks.set(k, c); for (const d of beside(c)) d.key = null; made++; }; for (let k = Math.max(span[0], k0 - BEHIND); k <= span[1]; k++) build(k); for (let k = k0 - BEHIND - 1; k >= span[0]; k--) build(k); // at most one far chunk per frame
 
     let baked = 0; for (const c of [...chunks.values()].sort((a, b) => a.k - b.k)) if ((!c.key || dot(c.key, KEY) < .9996) && (baked < 1 || !c.key && c.k <= k0 + 1)) { bake(c); baked++; } // the sun moves slowly, so this is rare
 
@@ -289,12 +309,14 @@ export function createRenderer(canvas) {
     const vis = [...chunks.values()].sort((a, b) => a.k - b.k); let u;
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, W, Hh); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
     u = env('bars'); gl.uniform1i(u.uRiders, riders); gl.bindVertexArray(barVAO); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, nb);
+    const mist = (c, u) => { // where folded road isn't shown to its end, its far land sinks out of sight (metres), so you never see it stop
+      if (!c.spots) return gl.uniform1f(u.uGone, 0); const along = (c.k + .5) * CH - s, far = Math.min(...c.spots.map(([x, z]) => Math.hypot(x - ex, z - ez))); gl.uniform1f(u.uGone, 220 * Math.max(smooth(700, 1000, along), smooth(150, 450, -along)) * (1 - smooth(.6, .85, far / Math.abs(along)))); };
     u = env('plants'); gl.uniform1f(u.uTime2, st.time % 5000);
-    for (const c of vis) { const near = c.k <= k0 + NEAR; if (c.k < k0 && s - k0 * CH > 30) continue; gl.uniform3f(u.uOff, c.ox - ex, c.oy - ey, c.oz - ez);
-      for (const pl of c.plants) { const x = meshes[pl.m]; if (pl.m >= 2 && !near) continue; gl.uniform2fv(u.uMid, x.mid); const trees = (v, d, n) => { if (n) { gl.bindVertexArray(v); gl.drawArraysInstanced(gl.TRIANGLES, 0, d.n, n); } };
-        if (pl.m >= 2) trees(pl.a[0], x.m, pl.n); else if (c.k * CH >= s + DETAIL && c.k <= k0 + 5) trees(pl.far[0], x.far, pl.n);
-        else for (const h of [0, 1]) { const full = c.k * CH + h * CH / 2 < s + DETAIL; trees((full ? pl.a : pl.far)[h], full ? x.m : x.far, c.k > k0 + 5 ? Math.ceil(pl.halves[h] / 2) : pl.halves[h]); } } } // past k0 + 5, half the trees: mist hides nearly all of them
-    u = env('terrain'); gl.activeTexture(gl.TEXTURE2); for (const c of vis) { gl.bindTexture(gl.TEXTURE_2D, c.shade); gl.uniform4fv(u.uTurn, c.turn); gl.uniform3f(u.uOff, c.ox - ex, c.oy - ey, c.oz - ez); gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0); } gl.activeTexture(gl.TEXTURE0);
+    for (const c of vis) { const seen = c.spots?.map(([x, z]) => ((x - ex) * F[0] + (z - ez) * F[2] < -70 ? 0 : Math.hypot(x - ex, z - ez))); /* on a real route: how far each half is, 0 = behind you */ const near = c.k <= k0 + NEAR && (!seen || c.k >= k0 - BEHIND); if (seen ? !seen[0] && !seen[1] : c.k < k0 && s - k0 * CH > 30) continue; gl.uniform3f(u.uOff, c.ox - ex, c.oy - ey, c.oz - ez); mist(c, u);
+      for (const pl of c.plants) { const x = meshes[pl.m]; if (pl.m >= 2 && !near) continue; gl.uniform2fv(u.uMid, x.mid); const trees = (v, d, n, h = 0) => { if (n && inView(VP, pl.box[h], c.ox - ex, c.oy - ey, c.oz - ez)) { gl.bindVertexArray(v); gl.drawArraysInstanced(gl.TRIANGLES, 0, d.n, n); } };
+        if (pl.m >= 2) trees(pl.a[0], x.m, pl.n); else if (seen) { for (const h of [0, 1]) if (seen[h]) { const full = seen[h] < DETAIL + 25; trees((full ? pl.a : pl.far)[h], full ? x.m : x.far, seen[h] > 575 ? Math.ceil(pl.halves[h] / 2) : pl.halves[h], h); } } else if (c.k * CH >= s + DETAIL && c.k <= k0 + 5) { if (inView(VP, pl.box[0], c.ox - ex, c.oy - ey, c.oz - ez) || inView(VP, pl.box[1], c.ox - ex, c.oy - ey, c.oz - ez)) { gl.bindVertexArray(pl.far[0]); gl.drawArraysInstanced(gl.TRIANGLES, 0, x.far.n, pl.n); } }
+        else for (const h of [0, 1]) { const full = c.k * CH + h * CH / 2 < s + DETAIL; trees((full ? pl.a : pl.far)[h], full ? x.m : x.far, c.k > k0 + 5 ? Math.ceil(pl.halves[h] / 2) : pl.halves[h], h); } } } // past k0 + 5, half the trees: mist hides nearly all of them
+    u = env('terrain'); gl.activeTexture(gl.TEXTURE2); for (const c of vis) { if (!inView(VP, c.box, c.ox - ex, c.oy - ey, c.oz - ez)) continue; gl.bindTexture(gl.TEXTURE_2D, c.shade); gl.uniform4fv(u.uTurn, c.turn); gl.uniform3fv(u.uMove, c.move); mist(c, u); gl.uniform3f(u.uOff, c.ox - ex, c.oy - ey, c.oz - ez); gl.bindVertexArray(c.vao); gl.drawElements(gl.TRIANGLES, c.count, gl.UNSIGNED_SHORT, 0); } gl.activeTexture(gl.TEXTURE0);
     if (shadow > .02) { // the rider's own shadow darkens the road once, however many boxes overlap
       const k = KEY[1] * STYLE.WRAP + 1 - STYLE.WRAP, tint = L.amb.map((a, j) => mix(1, a / (a + L.sun[j] * k * STYLE.KEY * (1 - .7 * haze)), shadow * (1 - under)));
       u = env('under'); gl.uniform3fv(u.uLean, KEY); gl.uniform3fv(u.uRoad, o); gl.uniform3fv(u.uUp, me.up0); gl.uniform3fv(u.uTint, tint); gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.enable(gl.BLEND); gl.blendFunc(gl.ZERO, gl.SRC_COLOR); gl.depthMask(false);

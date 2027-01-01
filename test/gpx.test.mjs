@@ -1,10 +1,10 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { importGpx, trackRoute, readGpx, decode } from '../src/gpx.js'; import { makeCues, cueIndex, stepSpeed, simPower, roadAt, rng } from '../src/world.js'; import { toGpx } from '../src/files.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { importGpx, trackRoute, readGpx, decode, clashes } from '../src/gpx.js'; import { makeCues, cueIndex, stepSpeed, simPower, roadAt, rng } from '../src/world.js'; import { toGpx } from '../src/files.js';
 const enc = (s) => new TextEncoder().encode(s), M = 111195, prefs = { flat: 4, climb: 8, max: 11 };
 const pt = ([la, lo, e], tag = 'trkpt') => `<${tag} lat="${la.toFixed(7)}" lon="${lo.toFixed(7)}">${e === null ? '' : `<ele>${e.toFixed(1)}</ele>`}<time>2025-06-01T08:00:00Z</time></${tag}>`;
 const gpx = (parts, name = 'Test') => `<?xml version="1.0"?><gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${name}</name>${parts.map((p) => `<trkseg>${p.map((x) => pt(x)).join('')}</trkseg>`).join('')}</trk></gpx>`;
 function walk(steps, start = [46, 8, 800]) { let [la, lo, e] = start; const out = [[la, lo, e]]; for (const [heading, grade, len] of steps) for (let i = 0; i < len / 10; i++) { la += Math.cos(heading) * 10 / M; lo += Math.sin(heading) * 10 / (M * Math.cos(la * Math.PI / 180)); e += grade / 10; out.push([la, lo, e]); } return out; }
 const open = (text) => { const r = importGpx(enc(text), 'file.gpx'); return { ...r, R: trackRoute(r.id, r.track, r.seed) }; };
-const sound = (R) => { for (let i = 0; i < R.n; i++) { assert.ok(Number.isFinite(R.X[i] + R.Y[i] + R.Z[i] + R.G[i] + R.H[i]), 'numbers at ' + i); if (i) { assert.ok(R.Z[i] < R.Z[i - 1], 'never doubles back'); assert.ok(Math.abs(R.H[i] - R.H[i - 1]) <= 0.045, 'no tight bends'); } assert.ok(Math.abs(R.G[i]) <= 22); } let s = 0; for (const g of R.segs) { assert.ok(Math.abs(g.s - s) < 0.01 && g.len > 0); s += g.len; } assert.ok(s >= R.length + 1000); };
+const sound = (R) => { for (let i = 0; i < R.n; i++) { assert.ok(Number.isFinite(R.X[i] + R.Y[i] + R.Z[i] + R.G[i] + R.H[i]), 'numbers at ' + i); if (i) { assert.ok(Math.abs(Math.hypot(R.X[i] - R.X[i - 1], R.Z[i] - R.Z[i - 1]) - 5) < 0.001, 'even steps'); assert.ok(Math.abs(R.H[i] - R.H[i - 1]) <= 0.42, 'no bend tighter than 12 m'); } assert.ok(Math.abs(R.G[i]) <= 22); } assert.equal(clashes(R).length, 0, 'the road never runs into itself'); let s = 0; for (const g of R.segs) { assert.ok(Math.abs(g.s - s) < 0.01 && g.len > 0); s += g.len; } assert.ok(s >= R.length + 1000); };
 const heightAt = (R, s) => roadAt(R, s).y + 200;
 
 test('hills and distance match the file', () => {
@@ -13,10 +13,22 @@ test('hills and distance match the file', () => {
   assert.ok(Math.abs(heightAt(R, 7000) - 1100) < 6); assert.ok(Math.abs(heightAt(R, 11999) - 900) < 3); assert.ok(Math.abs(R.G[800] - 6) < 0.1); assert.ok(Math.abs(R.G[1900] + 5) < 0.1);
   const cues = makeCues(R, prefs).filter((c) => c.s < R.length); assert.deepEqual(cues.map((c) => c.level), [4, 7, 1, 4]);
 });
-test('hairpins, loops and out-and-back stay rideable', () => {
-  const pins = []; for (let i = 0; i < 24; i++) pins.push([i % 2 ? 0.2 : 0.2 + Math.PI, 8, 300]); const loop = []; for (let i = 0; i < 72; i++) loop.push([i * Math.PI / 18, 0, 100]);
-  for (const w of [walk(pins), walk(loop), walk([[0, 3, 4000], [Math.PI, -3, 4000]])]) { const { R } = open(gpx([w])); sound(R); }
-  const { R } = open(gpx([walk([[0, 0, 1500], [Math.PI / 2, 0, 1500]])])); assert.ok(R.H.subarray(280, 380).some((h) => h > 0.3), 'a right turn still bends right');
+const turned = (R, a, b) => R.H[Math.round(b / 5)] - R.H[Math.round(a / 5)];
+test('bends follow the file: corners, hairpins and the way the road heads', () => {
+  const { R } = open(gpx([walk([[0, 0, 1500], [Math.PI / 2, 0, 1500]])])); sound(R); assert.ok(Math.abs(R.H[100]) < 0.02 && Math.abs(turned(R, 1400, 1600) - Math.PI / 2) < 0.05, 'a right angle is a right angle'); assert.ok(Math.abs(R.X[600] - 1500) < 25 && Math.abs(R.Z[600] + 1500) < 25, 'and it ends up in the right place');
+  const pins = []; for (let i = 0; i < 24; i++) pins.push([i % 2 ? -1.35 : 1.35, 8, 300]); const climb = open(gpx([walk(pins)])).R; sound(climb); for (let i = 1; i < 24; i++) assert.ok(Math.abs(Math.abs(turned(climb, i * 300 - 100, i * 300 + 100)) - 2.7) < 0.15, `hairpin ${i} turns ${turned(climb, i * 300 - 100, i * 300 + 100)}`); assert.equal(Math.max(...climb.give), 0, 'nothing had to be opened out');
+});
+test('laps, riding back and loops under a bridge never run into themselves', () => {
+  const lap = (n, each) => Array.from({ length: n }, (_, i) => [i * 2 * Math.PI / 36, 0, each]), back = [[0, 3, 4000], [Math.PI, -3, 4000]], knot = [[0, 1, 1000], ...Array.from({ length: 27 }, (_, i) => [i * Math.PI / 18, 2, 20]), [1.5 * Math.PI, 1, 1500]];
+  for (const w of [walk(lap(360, 10)), walk(lap(144, 100)), walk(back), walk(knot)]) { const { R } = open(gpx([w])); sound(R); }
+  const { R } = open(gpx([walk(back)])); assert.ok(Math.abs(Math.abs(turned(R, 3800, 4200)) - Math.PI) < 0.2, 'turning round is turning round');
+});
+test('shaky recordings of a straight road stay straight', () => {
+  const r = rng(4), w = walk([[0.7, 0, 6000]]).map(([a, b, e]) => [a + (r() - 0.5) * 6 / M, b + (r() - 0.5) * 6 / M, e]), { R } = open(gpx([w])); sound(R); assert.ok(Math.min(...R.limit) > 25, `slowed to ${Math.min(...R.limit)} m/s`);
+});
+test('you slow down for a hairpin, in time, and not for an ordinary bend', () => {
+  const { R } = open(gpx([walk([[0, -8, 1500], [2.8, -8, 1500]])])), at = R.limit.indexOf(Math.min(...R.limit)) * 5; assert.ok(Math.abs(at - 1500) < 40 && Math.min(...R.limit) > 6 && Math.min(...R.limit) < 11, `${Math.min(...R.limit)} m/s at ${at} m`);
+  for (let i = 1; i < R.n; i++) assert.ok(R.limit[i - 1] ** 2 - R.limit[i] ** 2 <= 2 * 2.5 * 5 + 0.01, 'braking is gentle'); assert.ok(R.limit[150] > 50, 'free to fly before it'); assert.ok(Math.min(...open(gpx([walk([[0, -8, 1500], [0.4, -8, 1500]])])).R.limit) > 11);
 });
 test('noisy recording: few knob changes, sensible climbing', () => {
   const r = rng(5), clean = walk([[0.3, 0.4, 20000]]), R0 = clean.map(([a, b, e]) => [a + (r() - 0.5) * 3 / M, b + (r() - 0.5) * 3 / M, Math.round(e + (r() - 0.5) * 2)]); const still = Array.from({ length: 500 }, () => [R0[900][0] + (r() - 0.5) * 2 / M, R0[900][1], R0[900][2]]); R0.splice(900, 0, ...still); R0.splice(500, 0, [47, 9, 0]);

@@ -1,5 +1,5 @@
-// Turns a GPX file into a route. Distance and hills follow the file. Bends are softened and never double back,
-// because the land is built as a strip along the road and would fold over itself on hairpins and loops.
+// Turns a GPX file into a route. Distance, hills and bends follow the file. Only where the road meets itself again within
+// a kilometre or so (laps, turning round and riding back, loops under a bridge) are the bends opened out: two roads can't share one place.
 import { readZwo, planFromPlaces } from './plans.js';
 import { STEP, TAIL, clamp, mix, smooth, noise } from './world.js';
 const RAD = Math.PI / 180, EARTH = 6371008.8;
@@ -87,21 +87,47 @@ export function stretches(G, end) {
   let s = 0; return list.map((x) => { const seg = { s, len: x.len, grade: x.grade, surface: 'road' }; s += x.len; return seg; });
 }
 
-export function trackRoute(kind, track, seed) { // the same shape makeRoute gives
+export const APART = 11; const WINDOW = 240, TIGHT = 12; // metres between two stretches of road; samples ahead that are checked for it; the tightest bend, as a radius in metres
+// How the road heads at every sample, following the file. Shaky recordings are smoothed more on straight roads than in bends.
+function trueHeadings(W, m) {
+  const X = new Float64Array(m), Z = new Float64Array(m); for (let i = 1; i < m; i++) { X[i] = X[i - 1] + Math.sin(W[i - 1]) * STEP; Z[i] = Z[i - 1] + Math.cos(W[i - 1]) * STEP; }
+  const along = (r, far) => { const x = average(average(X, r), r), z = average(average(Z, r), r), out = new Float64Array(m); for (let i = 0, was = W[0]; i < m; i++) { const a = Math.max(0, i - far), b = Math.min(m - 1, i + far), dx = x[b] - x[a], dz = z[b] - z[a]; if (Math.hypot(dx, dz) > 0.5) { const h = Math.atan2(dx, dz); was += Math.atan2(Math.sin(h - was), Math.cos(h - was)); } out[i] = was; } return out; };
+  const near = along(2, 1), wide = average(along(6, 3), 4), off = new Float64Array(m); for (let i = 0; i < m; i++) { wide[i] += Math.round((near[i] - wide[i]) / (2 * Math.PI)) * 2 * Math.PI; off[i] = near[i] - wide[i]; }
+  const turn = average(off.map(Math.abs), 4), out = new Float64Array(m); for (let i = 0; i < m; i++) out[i] = wide[i] + off[i] * smooth(0.12, 0.4, turn[i]); return out;
+}
+function lay(H, X, Z) { for (let i = 1; i < H.length; i++) { const a = (H[i] + H[i - 1]) / 2; X[i] = X[i - 1] + Math.sin(a) * STEP; Z[i] = Z[i - 1] - Math.cos(a) * STEP; } }
+// Where the road comes too close to itself: [[from, to], ...] in samples
+export function clashes({ X, Z }, span = WINDOW) {
+  const n = X.length, out = []; for (let i = 0; i < n; i += 2) for (let j = i + 6, end = Math.min(n, i + span); j < end;) { const d = Math.hypot(X[i] - X[j], Z[i] - Z[j]); if (d < APART) { out.push([i, j]); break; } j += Math.max(1, Math.floor((d - APART) / STEP)); }
+  return out;
+}
+const GRIP = 5, BRAKES = 2.5; // m/s² leaning into a bend, and slowing down before it
+export function bendLimits(H) { // the fastest each place can be ridden, in m/s. Only real bends slow you down
+  const n = H.length, L = new Float32Array(n).fill(99); for (let i = 1; i < n - 1; i++) { const bend = Math.abs(H[i + 1] - H[i - 1]) / (2 * STEP); if (bend > 0.01) L[i] = Math.sqrt(GRIP / bend); }
+  for (let i = n - 2; i >= 0; i--) L[i] = Math.min(L[i], Math.sqrt(L[i + 1] ** 2 + 2 * BRAKES * STEP)); return L;
+}
+
+export function trackRoute(kind, track, seed) { // the same shape makeRoute gives, plus real: true and how fast each bend can be taken
   const { d, ele, turn, length } = track, n = Math.ceil((length + TAIL) / STEP) + 4, m = Math.ceil(length / STEP) + 1, E = new Float64Array(m), W = new Float64Array(m);
   for (let i = 0, j = 0; i < m; i++) { const s = Math.min(i * STEP, length); while (j < d.length - 2 && d[j + 1] <= s) j++; const t = d.length > 1 ? clamp((s - d[j]) / (d[j + 1] - d[j]), 0, 1) : 0; E[i] = mix(ele[j], ele[Math.min(j + 1, ele.length - 1)], t); W[i] = turn[j]; }
-  const up = average(average(E, 15), 15), base = average(average(W, 60), 60), local = average(W, 6); // heights over 75 m each way; bends compared with the general direction
-  const X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n), H = new Float64Array(n), G = new Float32Array(n), raw = new Float64Array(n);
-  for (let i = 0, h = 0; i < n; i++) {
-    const s = i * STEP, past = smooth(length - 60, length + 120, s), k = Math.min(i, m - 1), want = 1.2 * Math.tanh((local[k] - base[k]) / 1.2) * smooth(0, 250, s) * (1 - past) + past * 0.7 * (noise(s / 500, seed) - 0.5);
-    h += clamp(want - h, -0.04, 0.04); raw[i] = h; // no bend tighter than about 125 m
+  const up = average(average(E, 15), 15), base = average(average(W, 60), 60), local = average(W, 6), real = trueHeadings(W, m); // heights over 75 m each way
+  const X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n), G = new Float32Array(n), open = new Float64Array(n); let H = new Float64Array(n);
+  for (let i = 0, h = 0; i < n; i++) { // open = the bends compared with the general direction, which can never double back. No bend tighter than about 125 m
+    const k = Math.min(i, m - 1), past = smooth(length - 60, length + 120, i * STEP); h += clamp(1.2 * Math.tanh((local[k] - base[k]) / 1.2) * (1 - past) + past * 0.7 * (noise(i * STEP / 500, seed) - 0.5) - h, -0.04, 0.04); open[i] = h;
     G[i] = i < m - 1 ? clamp((up[i + 1] - up[Math.max(i - 1, 0)]) / ((i ? 2 : 1) * STEP) * 100, -30, 30) : 0;
   }
-  const soft = average(raw, 3), last = G[m - 2] || 0; for (let i = m - 1; i < n; i++) G[i] = last * (1 - smooth(0, 100, (i - m + 1) * STEP));
+  let give = new Float64Array(n); // how far each bend is opened out: 0 = as in the file, 1 = never doubles back
+  for (let round = 0; ; round++) {
+    const raw = new Float64Array(n); for (let i = 1, want = real[0], h = want, top = STEP / TIGHT; i < n; i++) { if (i === 1) raw[0] = h; want += mix(i < m ? real[i] - real[i - 1] : open[i] - open[i - 1], open[i] - open[i - 1], give[i]); h += clamp(want - h, -top, top); raw[i] = h; }
+    H = average(raw, 1); lay(H, X, Z); const bad = clashes({ X, Z }); if (!bad.length || round > 11) break;
+    const more = new Float64Array(n); let to = 0; for (const [a, b] of bad) { for (let i = Math.max(to, a - 15); i < Math.min(n, b + 15); i++) more[i] = 1; to = Math.max(to, b + 15); }
+    for (let i = 0; i < n; i++) give[i] = Math.min(1, give[i] + more[i] * (round < 8 ? 0.2 : 1)); give = average(give, 6).map((g, i) => Math.max(g, give[i]));
+  }
+  const last = G[m - 2] || 0; for (let i = m - 1; i < n; i++) G[i] = last * (1 - smooth(0, 100, (i - m + 1) * STEP));
   Y[0] = up[0] - SEA; let climb = 0;
-  for (let i = 0; i < n; i++) { H[i] = soft[i] * smooth(0, 60, i * STEP); if (i) { const a = (H[i] + H[i - 1]) / 2; X[i] = X[i - 1] + Math.sin(a) * STEP; Z[i] = Z[i - 1] - Math.cos(a) * STEP; Y[i] = Y[i - 1] + (G[i] + G[i - 1]) / 200 * STEP; if (i < m) climb += Math.max(0, Y[i] - Y[i - 1]); } }
+  for (let i = 1; i < n; i++) { Y[i] = Y[i - 1] + (G[i] + G[i - 1]) / 200 * STEP; if (i < m) climb += Math.max(0, Y[i] - Y[i - 1]); }
   const segs = stretches(G, m), end = segs[segs.length - 1]; segs.push({ s: end.s + end.len, len: n * STEP - end.s - end.len, grade: 0, surface: 'road' });
-  return { kind, length, segs, n, X, Y, Z, H, G, seed, climb };
+  return { kind, length, segs, n, X, Y, Z, H, G, seed, climb, real: true, limit: bendLimits(H), give };
 }
 
 // From file contents to something the menu can list and the browser can keep.

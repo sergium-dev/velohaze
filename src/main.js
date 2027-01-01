@@ -1,4 +1,4 @@
-import { ROUTES, makeRoute, makeCues, cueIndex, offBy, roadAt, stepSpeed, stepFlow, newFlow, clamp, GRACE } from './world.js';
+import { ROUTES, makeRoute, makeCues, cueIndex, offBy, roadAt, stepSpeed, stepFlow, newFlow, clamp, GRACE, STEP } from './world.js';
 import { createRenderer } from './render.js';
 import { STILL, newCamera, ownPace, poseOf, stepCamera } from './camera.js';
 import { createAudio } from './audio.js';
@@ -174,7 +174,7 @@ function step(dt) {
     if (testing) bike.watts = lab.watts;
     if (bike.simulated && riderTurns(testing ? lab.rider : opts.has('auto') ? 'ready' : 'me', st.f.since)) { if (!guiding(run)) bike.level = cues[st.cueI].level; else { const cad = nowOn(run).target.cad; bike.level = run.want ?? bike.level; bike.wantCadence = cad ? (cad[0] + cad[1]) / 2 : 85; } }
     bike.tick(dt); feelBike(dt); const surface = cues[st.cueI].surface, y0 = road.y, s0 = st.s, flow0 = st.f.flow;
-    st.v = stepSpeed(st.v, bike.power, road.grade, number('mass', 30, 200, 75) + 10, dt, surface);
+    st.v = stepSpeed(st.v, bike.power, road.grade, number('mass', 30, 200, 75) + 10, dt, surface); if (route.limit) st.v = Math.min(st.v, route.limit[Math.min(Math.round(st.s / STEP), route.n - 1)]); // nobody takes a hairpin at 60: you brake for it, as on a real descent
     st.s = Math.min(route.length, st.s + st.v * dt); st.cueI = cueIndex(cues, st.s);
     const moving = st.v > 0.3 || bike.cadence > 5, rise = roadAt(route, st.s).y - y0; if (moving) { st.ride += dt; st.joules += bike.power * dt; } st.up += Math.max(0, rise); st.down += Math.max(0, -rise);
     if (run && !run.done) coach(dt); const own = guiding(run), turning = own ? { level: run.fits ? 0 : 1 + (run.want !== null && offBy(bike.level ?? run.want, run.want, bike.max) > 1), target: 0, cue: `step ${run.i}` } : !asks() ? { level: 0, target: 0, cue: 0 } : { level: bike.level, target: cues[st.cueI].level, max: bike.max, cue: st.cueI }; st.cues = own || !asks() ? [] : cues; // no gates on the road while the workout, or nobody, sets the knob

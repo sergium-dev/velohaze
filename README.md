@@ -134,8 +134,9 @@ Targets are a share of your FTP. Until you set it under **Settings**, 150 W is a
 
 Choose **Add a GPX route** next to **Road**, or drop the file on the page. Both recorded rides and planned routes work.
 
-- Distance and hills follow the file. Heights are smoothed, because recorded ones jump about.
-- Bends are softened and never double back: the land is built as a strip along the road, so real hairpins and loops would fold it over itself.
+- Distance and hills follow the file. Heights are smoothed, because recorded ones jump about. On screen, steep roads look steeper than they are, so you can tell 5% from 15% at a glance. The numbers stay true.
+- Bends and hairpins follow the file, and the land takes its shape from the stretches of road around you. You brake for tight bends by yourself, as you would on a real descent.
+- Where the road meets itself again within about a kilometre (short laps, a loop under a bridge), the bends are opened out, because two roads can't share one place.
 - Scenery is invented, and the road is always tarmac.
 - The file is read in your browser and isn't sent anywhere. Files with no heights give a flat ride.
 

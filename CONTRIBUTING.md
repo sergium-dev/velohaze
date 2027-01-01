@@ -45,6 +45,7 @@ Add `&ride=stage&at=180000` to the address to start 180 km into the Grand stage,
 - `src/coach.js`: shows the workout in the menu, while riding and in the results
 - `src/lab.js`: the test ride's controls
 - `src/sky.js`: sunrise and sunset, the colours of the light, and the weather
+- `src/land.js`: the land beside a GPX route, where hairpins bring one stretch of road close to another
 - `src/render.js`: the world, drawn in WebGL2 at about 270 lines and scaled up. Tree shadows are drawn once per 100 m of road, not every frame.
 - `src/compose.js`: writes the music bar by bar, following set rules and chance
 - `src/audio.js`: plays the music, wind, rain, tyres, freewheel, birds and crickets, all synthesised

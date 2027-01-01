@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { STILL, newCamera, ownPace, poseOf, shownSlope, stepCamera } from '../src/camera.js'; import { STEEP, findSpot, steepRoad } from '../src/lab.js'; import { roadAt, stepSpeed } from '../src/world.js';
+import { STILL, newCamera, ownPace, poseOf, shownSlope, stepCamera, drawnGrade, drawnRoute } from '../src/camera.js'; import { STEEP, findSpot, steepRoad } from '../src/lab.js'; import { roadAt, stepSpeed } from '../src/world.js';
 const hold = (c, watts, secs, { pace = 200, fps = 60, grade = 0, cadence = 85 } = {}) => { for (let i = 0; i < secs * fps; i++) stepCamera(c, { watts, pace, grade, cadence }, 1 / fps); return c; };
 const swing = (c, first, key) => { let lo = 9, hi = -9; for (let a = 0; a < 6.3; a += 0.05) { const x = poseOf(c, { crank: a, first })[key]; lo = Math.min(lo, x); hi = Math.max(hi, x); } return hi - lo; };
 test('on the flat, on small hills and going down, nothing moves unless you sprint', () => { for (const grade of [-30, -8, 0, 3, 6]) for (const watts of [0, 100, 200, 235]) for (const first of [false, true]) assert.equal(poseOf(hold(newCamera(), watts, 20, { grade }), { crank: 1, first }), STILL); });
@@ -17,3 +17,8 @@ test('power that arrives once a second does not make the camera jump, and the ca
 test('it is the same at any frame rate', () => { const at = (fps) => hold(newCamera(), 400, 3, { fps }).now; assert.ok(Math.abs(at(30) - at(120)) < 0.02); });
 test('steeper always looks steeper, up and down, without losing the rider', () => { for (const first of [false, true]) { let was = -9; for (let g = -30; g <= 30; g++) { const x = shownSlope(Math.atan(g / 100), first); assert.ok(x > was); was = x; } assert.equal(shownSlope(0, first), 0); assert.ok(was > 0.2 && was < 0.26); } assert.ok(shownSlope(Math.atan(0.07)) > Math.atan(0.07)); });
 test('the very steep road really goes to 30%, up and down', () => { const R = steepRoad('steep', STEEP); assert.equal(R.length, STEEP.slopes.reduce((a, [m]) => a + m, 0)); assert.ok(Math.abs(roadAt(R, findSpot(R, 0, 'steepest-climb') + 190).grade - 30) < 0.1); assert.ok(Math.abs(roadAt(R, findSpot(R, 0, 'steepest-descent') + 240).grade + 30) < 0.1); let v = 1; for (let i = 0; i < 600; i++) v = stepSpeed(v, 200, 30, 85, 0.1); assert.ok(v > 0.5 && v < 1, String(v)); });
+test('steep roads are drawn steeper, gentle ones almost as they are, and only in the picture', () => {
+  for (let g = -30; g < 30; g += 0.5) assert.ok(drawnGrade(g + 0.5) > drawnGrade(g)); assert.equal(drawnGrade(0), 0); assert.ok(drawnGrade(4) < 5 && drawnGrade(30) > 50 && Math.abs(drawnGrade(-30) + drawnGrade(30)) < 1e-9);
+  const R = steepRoad('steep', STEEP), before = R.Y.slice(), D = drawnRoute(R), gentle = D.Y[20] - D.Y[0]; assert.deepEqual(R.Y, before, 'the real heights are untouched'); assert.equal(D.X, R.X); assert.equal(D.length, R.length); assert.ok(Math.abs(gentle) < 2);
+  for (let i = 1; i < R.n; i++) assert.ok((D.Y[i] - D.Y[i - 1]) * (R.Y[i] - R.Y[i - 1]) >= -1e-3, 'up stays up, down stays down');
+});

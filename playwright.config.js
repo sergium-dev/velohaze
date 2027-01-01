@@ -7,7 +7,7 @@ export default defineConfig({
   projects: [
     { name: 'chrome', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } } },
     { name: 'safari', use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 } } }, // WebKit, the engine inside Safari
-    { name: 'firefox', use: { browserName: 'firefox', channel: process.env.FIREFOX_APP ? 'moz-firefox' : undefined, viewport: { width: 1280, height: 800 } } }, // FIREFOX_APP=1 uses the Firefox you have, in a profile of its own
+    { name: 'firefox', use: { browserName: 'firefox', channel: process.env.FIREFOX_APP ? 'moz-firefox' : undefined, launchOptions: process.env.CI ? { firefoxUserPrefs: { 'webgl.force-enabled': true } } : {}, viewport: { width: 1280, height: 800 } } }, // FIREFOX_APP=1 uses the Firefox you have, in a profile of its own
     { name: 'ipad', use: { ...devices['iPad (gen 7) landscape'] }, grep: /@touch/ }, // WebKit at iPad size with touch, not a real iPad
   ],
 });

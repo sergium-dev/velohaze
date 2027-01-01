@@ -24,14 +24,14 @@ test('a hairpin in the file is a hairpin on the road, and you brake for it', asy
 });
 
 const amboise = { name: 'Loire.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(`<?xml version="1.0"?><gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Loire</name><trkseg>${Array.from({ length: 300 }, (_, i) => `<trkpt lat="${(47.405 + i * 4e-5).toFixed(6)}" lon="${(0.955 + i * 1.6e-4).toFixed(6)}"><ele>60</ele></trkpt>`).join('')}</trkseg></trk></gpx>`) };
-test('a route passes its real villages and landmarks, without asking the internet', async ({ page }) => {
+test('a route passes its real landmarks, among trees and not houses, without asking the internet', async ({ page }) => {
   const outside = []; page.on('request', (r) => { if (!/^(http:\/\/localhost|blob:|data:)/.test(r.url())) outside.push(r.url()); });
   await page.goto('/#ride'); await page.locator('#gpx').setInputFiles([amboise]); await expect(page.locator('#gpxMsg')).toContainText('Loire added'); await expect.poll(() => page.evaluate(() => window.velohaze.route.names?.map((x) => x[1]).join())).toContain('Amboise');
-  await page.locator('#simulate').click(); await riding(page); const at = await page.evaluate(() => { const { route, st } = window.velohaze, town = route.names.find((x) => x[1] === 'Château d\'Amboise'); st.s = town[0] - 4; st.v = 6; return town[0]; }); expect(at).toBeGreaterThan(0);
+  await page.locator('#simulate').click(); await riding(page); const at = await page.evaluate(() => { const { route, st } = window.velohaze, town = route.names.find((x) => x[1] === 'Château d\'Amboise'); st.s = town[0] - 4; st.v = 6; return town[0]; }); expect(at).toBeGreaterThan(0); expect(await page.evaluate(() => Math.max(...window.velohaze.route.near.built))).toBe(0);
   await expect(page.locator('#toast')).toHaveText('Château d\'Amboise'); expect(await page.evaluate(() => window.velohaze.view.info().error)).toBe(0); expect(outside).toEqual([]);
 });
 
-test('a route saved before villages were known says how to get them', async ({ page }) => {
+test('a route saved before landmarks were known says how to get them', async ({ page }) => {
   await page.goto('/#ride'); await page.locator('#gpx').setInputFiles([amboise]); await expect(page.locator('#gpxMsg')).toContainText('Loire added');
   await page.evaluate(() => new Promise((ok, no) => { const q = indexedDB.open('velohaze'); q.onerror = no; q.onsuccess = () => { const tx = q.result.transaction('routes', 'readwrite'), all = tx.objectStore('routes'); all.getAll().onsuccess = (e) => { for (const r of e.target.result) { delete r.track.fixes; all.put(r); } }; tx.oncomplete = () => { q.result.close(); ok(); }; }; }));
   await page.reload(); await page.locator('#road').selectOption({ label: 'Loire, 3.8 km' }); await expect(page.locator('#roadAbout')).toContainText('Add the file again'); expect(await page.evaluate(() => !!window.velohaze.route.near)).toBe(false);

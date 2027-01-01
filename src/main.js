@@ -75,8 +75,8 @@ const placeOn = (k) => ($('where').value === '0' ? null : known(k));
 const km = (m) => (Math.floor(m / 100) / 10).toFixed(1); // rounded down, so it never says a stage is finished early
 const build = (k) => { const R = ROUTES[k]; return R.slopes ? steepRoad(k, R) : R.track ? trackRoute(k, R.track, R.seed) : R.spec ? makeTrip(k, R.spec, R.seed) : makeRoute(k); }, keyOf = (k) => [k, ROUTES[k].seed, ROUTES[k].km, ROUTES[k].spec?.up].join();
 const far = (m) => String(+(m / 1000).toFixed(1));
-async function settlePlaces(r) { // the real villages and landmarks beside a GPX route, from the list that comes with the app
-  try { const near = await placesOf(ROUTES[r.kind].track); if (!near || r.near) return; r.near = near; r.names = namesOf(near); if (route === r) view.setRoute(r); } catch { /* offline, and the list was never opened before: the ride just has no villages */ }
+async function settlePlaces(r) { // the real landmarks beside a GPX route, and the names of its towns, from the list that comes with the app
+  try { const near = await placesOf(ROUTES[r.kind].track); if (!near || r.near) return; r.near = near; r.names = namesOf(near); if (route === r) view.setRoute(r); } catch { /* offline, and the list was never opened before: the ride just has no landmarks */ }
 }
 function sayPlace() { // names of villages, passes and landmarks as you come to them
   const all = route.names; if (!all) return; if (route.named === null) { route.named = all.findIndex((x) => x[0] >= st.s - 1); if (route.named < 0) route.named = all.length; } let name = null; while (route.named < all.length && all[route.named][0] <= st.s) name = all[route.named++][1]; if (name) toast(name, 4000);
@@ -121,7 +121,7 @@ function showRide() {
   const all = Object.entries(ROUTES).filter(([, R]) => !R.endless && !R.spec && !R.slopes), line = ([k, R]) => [k, `${R.name}, ${far(R.km * 1000)} km`], R = ROUTES[kind], p = known(kind), w = planOf(planId), long = (x) => [x.id, `${x.name}, ${minutes(lengthOf(x))}`];
   fill($('road'), [['Made for you', [['free', 'Free ride, no end'], ['custom', 'Set your distance']]], ['Stages', all.filter(([, x]) => !x.track).map(line)], ['Your GPX routes', [...all.filter(([, x]) => x.track).map(line), ['add', 'Add a GPX route…']]]], kind);
   $('tripBox').hidden = $('otherRoad').hidden = !R.spec; if (R.spec) for (const [id, v] of [['tripKm', R.spec.km], ['tripUp', R.spec.up]]) if (document.activeElement !== $(id) && !tripTimer) $(id).value = v;
-  $('roadAbout').textContent = [tripSays(), R.about, R.track && !R.track.fixes ? 'Add the file again to see its villages and landmarks.' : ''].filter(Boolean).join(' '); $('roadView').hidden = !!R.endless; if (!R.endless) drawHills($('roadView'), route); bin($('dropRoad'), R.track ? R.name : '', () => dropRoute(kind));
+  $('roadAbout').textContent = [tripSays(), R.about, R.track && !R.track.fixes ? 'Add the file again to see its landmarks.' : ''].filter(Boolean).join(' '); $('roadView').hidden = !!R.endless; if (!R.endless) drawHills($('roadView'), route); bin($('dropRoad'), R.track ? R.name : '', () => dropRoute(kind));
   $('whereBox').hidden = !p; if (p) $('where').options[0].textContent = `Continue from ${km(p.s)} km`; else $('where').value = 'on';
   if (!w) planId = ''; fill($('plan'), [['', [['', ROUTES[kind].endless ? 'No workout, just ride' : 'No workout, just match the land']]], ['In this route', R.workout ? [['route', R.workout.name]] : []], ['Ready-made', BUILT_IN.map(long)], ['Your workouts', [...mine.map(long), ['add', 'Add a workout file…']]]], planId); showPlan(w); bin($('dropPlan'), mine.includes(w) ? w.name : '', () => dropPlan(w)); gearBox();
 }
@@ -154,7 +154,7 @@ async function addFiles(files) {
   if (riding) return; const said = [], plan = (f) => /\.(zwo|erg|mrc|fit)$/i.test(f.name), box = $([...files].every(plan) ? 'planMsg' : 'gpxMsg'); $('gpxMsg').textContent = $('planMsg').textContent = ''; box.textContent = 'Reading…'; go('ride'); await new Promise((r) => setTimeout(r, 30));
   for (const f of files) try {
     if (/\.fit$/i.test(f.name)) throw new Error('FIT files can\'t be read. Export the workout as .zwo, .erg or .mrc instead.'); if (plan(f)) { said.push(await addPlan(decode(await f.arrayBuffer()), f.name)); continue; }
-    const r = importGpx(await f.arrayBuffer(), f.name), had = !!ROUTES[r.id]?.track.fixes; /* routes added before the app knew about villages are saved again, with their places */ listRoute(r); chooseRoad(r.id);
+    const r = importGpx(await f.arrayBuffer(), f.name), had = !!ROUTES[r.id]?.track.fixes; /* routes added before the app knew about landmarks are saved again, with their places */ listRoute(r); chooseRoad(r.id);
     let note = had ? 'is already in your list.' : `added: ${far(r.track.length)} km, ${Math.round(r.climb).toLocaleString('en')} m of climbing.`;
     if (r.track.flat) note += ' The file has no heights, so the ride is flat.'; if (r.track.skipped) note += ` Skipped ${r.track.skipped} gap${r.track.skipped > 1 ? 's' : ''} in the recording.`;
     if (r.workout) note += ` It has a workout in it, with ${r.workout.steps.length} step${r.workout.steps.length > 1 ? 's' : ''}.`;

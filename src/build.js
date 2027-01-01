@@ -1,4 +1,4 @@
-// Houses and landmarks for one stretch of a real route, as one list of triangles, so a whole village takes a single draw.
+// Houses and landmarks for one stretch of road, as one list of triangles, so a whole village takes a single draw.
 import { clamp, mix, noise, rng, smooth, STEP } from './world.js'; import { builtAt } from './near.js';
 export const EACH = 11; // numbers in each corner: place from the building's middle, colour, what it is (0 plain, -1 lit at night), the building's middle, 1
 const PANE = [.20, .23, .30], DOOR = [.30, .20, .16], STONE = [.62, .58, .54], PALE = [.86, .82, .74], ROAD = 7.2; // ROAD = metres from the middle of the road where gardens begin
@@ -7,10 +7,10 @@ const LOOKS = { south: [[[.88, .78, .60], [.90, .84, .72], [.84, .66, .48], [.80
 const lookOf = (lat, height) => LOOKS[height > 800 && Math.abs(lat) > 40 ? 'high' : Math.abs(lat) < 44.5 ? 'south' : 'north'];
 
 const WIDTH = { C: 17, A: 9, L: 7, W: 5, T: 5, P: 1.5 }; // from the middle to the edge, in metres
-// Landmarks between two places on the route, and a church for every village: { s, side, u, kind, size }. In towns they stand on the street, or houses would hide them
+// Landmarks between two places on the route, and a church for every village that has houses: { s, side, u, kind, size }. In towns they stand on the street, or houses would hide them
 export function sightsOf(near, from, to) {
   const out = near.marks.filter((m) => m.s >= from && m.s < to).map((m) => { const size = m.kind === 'A' ? 1.5 : 1, u = Math.abs(m.u); return { ...m, size, side: Math.sign(m.u) || 1, u: m.kind !== 'P' && builtAt(near, m.s) > .15 ? Math.min(u, WIDTH[m.kind] * size + ROAD + 5) : u }; });
-  for (const t of near.towns) if (t.people >= 300 && t.mid >= from && t.mid < to && !near.marks.some((m) => m.kind === 'A' && Math.abs(m.s - t.mid) < 300)) { const size = t.people > 5000 ? 1.25 : .9; out.push({ s: t.mid, side: noise(t.mid, 3) < .5 ? -1 : 1, u: 9 * size + ROAD + 4, kind: 'A', size }); }
+  for (const t of near.towns) if (t.people >= 300 && builtAt(near, t.mid) > .15 && t.mid >= from && t.mid < to && !near.marks.some((m) => m.kind === 'A' && Math.abs(m.s - t.mid) < 300)) { const size = t.people > 5000 ? 1.25 : .9; out.push({ s: t.mid, side: noise(t.mid, 3) < .5 ? -1 : 1, u: 9 * size + ROAD + 4, kind: 'A', size }); }
   return out;
 }
 export const hides = (sights, side, u, s) => sights.some((k) => k.kind !== 'P' && k.side === side && u < k.u + 5 && s > k.s - 34 - k.u * .8 && s < k.s + 16); // would something here hide one of them as you come?

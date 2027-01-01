@@ -10,7 +10,7 @@ Nothing to install, and you can try it without a bike.
 
 - **Your numbers, live:** heart rate, cadence, power and the distance left are at the top of the screen. Time, speed, slope and climbing are at the bottom left. You choose which ones you see.
 - **A world that keeps changing:** hills, pine woods, autumn trees and open grassland, in sun, cloud, rain or snow. When it's night where you are, it's night on the road.
-- **Your own routes, with their real villages:** add a GPX file and ride its bends and climbs, past the towns, castles and passes that are really there.
+- **Your own routes, with their real landmarks:** add a GPX file and ride its bends and climbs, past the castles, abbeys and passes that are really there.
 - **Hills you can feel:** the app says when to turn your resistance up or down, or to shift gears, as the road climbs and falls. Get it right and the mist clears. Would you rather just ride? **Free ride** never asks.
 - **Every ride is kept:** see your history, fitness and best efforts, and download any ride as a FIT, TCX, GPX or CSV file.
 
@@ -20,7 +20,7 @@ No account, no subscription, no ads. Your rides stay on your own computer.
 |---|---|
 | ![Standing on the pedals on a steep climb between orange trees](docs/climb.png) | ![A fast descent in the afternoon](docs/noon.png) |
 | ![Riding at night with a headlight and fireflies](docs/night.png) | ![Riding through snow](docs/snow.png) |
-| ![Riding into Amboise on a GPX route, with its castle ahead](docs/village.png) | ![The same street at night, with lights in the windows](docs/village-night.png) |
+| ![Riding through a village on a ready-made stage](docs/village.png) | ![The same street at night, with lights in the windows](docs/village-night.png) |
 
 ## Start riding
 
@@ -118,7 +118,7 @@ This comes from the makers' help pages and other riders' reports. Of these watch
 - **Time of day** follows your device's clock: ride at night and it's night, with a moon, a headlight and fireflies. Sunrise and sunset are estimated from the date and time zone, so no location is asked for; they can be an hour or so out.
 - **Weather** starts at random and drifts every few minutes between clear, cloudy, overcast, drizzle and rain. It changes how the ride looks and sounds, not the physics.
 - **Snow** only falls where and when it's normal. A GPX route uses its own place in the world, its heights and today's date; other roads use the climate of your device's time zone. It never snows in summer. Nothing is looked up online.
-- **Villages:** every road passes villages, castles, abbeys and windmills with made-up names, and mountain passes on the long climbs. Stages and roads made to your distance finish in a village. On your own GPX routes the places are [real](#your-own-routes).
+- **Villages:** every road in the app passes villages, castles, abbeys and windmills with made-up names, and mountain passes on the long climbs. Stages and roads made to your distance finish in a village. On your own GPX routes the landmarks are [real](#your-own-routes), and there are no houses.
 - Mist isn't weather: it always tells you how well the knob matches the land.
 
 ## Guided workouts
@@ -144,7 +144,7 @@ Choose **Add a GPX route** at the end of the **Road** list, or drop the file on 
 - Distance and hills follow the file. Heights are smoothed, because recorded ones jump about. On screen, steep roads look steeper than they are, so you can tell 5% from 15% at a glance. The numbers stay true.
 - Bends and hairpins follow the file, and the land takes its shape from the stretches of road around you. You brake for tight bends by yourself, as you would on a real descent.
 - Where the road meets itself again within about a kilometre (short laps, a loop under a bridge), the bends are opened out, because two roads can't share one place.
-- Villages, towns, castles, churches, windmills, lighthouses and mountain passes near the road are real ones, in their real places, and their names appear as you come to them. What they look like is invented: houses take the style of the region, and landmarks beyond 60 m stand closer to the road than they do in life, so you can see them. Did you add a route before this existed? Add the file again to see its villages.
+- Castles, abbeys, cathedrals, windmills, lighthouses and mountain passes near the road are real ones, where you really pass them. Their names appear as you come to them, and so do the names of towns. Houses are left out, because the app doesn't know where they really stand. What the landmarks look like is invented, and those beyond 60 m stand closer to the road than they do in life, so you can see them. Did you add a route before this existed? Add the file again to see its landmarks.
 - The list of places comes with the app, so your route is never sent anywhere to find them. Small hamlets and lesser-known sights are missing.
 - Everything else in the scenery is invented, and the road is always tarmac.
 - The file is read in your browser and isn't sent anywhere. Files with no heights give a flat ride.

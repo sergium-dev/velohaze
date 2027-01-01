@@ -1,4 +1,4 @@
-// Which villages and landmarks a GPX route passes. Everything is worked out here, from a list that comes with the app (places.js): nothing is looked up online.
+// Which towns and landmarks a GPX route passes. Everything is worked out here, from a list that comes with the app (places.js): nothing is looked up online.
 import { STEP, clamp, rng, smooth } from './world.js';
 const RAD = Math.PI / 180, EARTH = 6371008.8; export const EVERY = 50; // metres between the spots along the route that are compared
 // Landmarks: how far from the road one still counts, the closest it can stand, and how much room it needs along the road, in metres
@@ -21,12 +21,13 @@ export function placesAround(text, digits, { n, lat, lon }) {
   return out;
 }
 const people = (kind) => 250 * 2 ** ((kind.charCodeAt(0) - 97) / 1.5), sizeOf = (kind, many = people(kind)) => 10 * Math.sqrt(many); // metres from the middle to the edge of a town
-// What to build along the route. built: how built up each spot is, 0 to 1. tall: storeys a house has there. towns: [{ s, mid, name, people }]. marks: [{ s, u, kind, name }], u = metres to the right
+// What a GPX route passes. There are no houses here: the list has one dot for each town, which can't say where its houses are. Drawn around the dot, they covered forests and hills.
+// built: how built up each spot is, 0 to 1, and tall: storeys a house has there, both only for made-up roads. towns: [{ s, mid, name, people }]. marks: [{ s, u, kind, name }], u = metres to the right
 export function findNear(where, places) {
   const { n, lat, lon } = where, built = new Float32Array(n), tall = new Float32Array(n).fill(1), who = new Int32Array(n).fill(-1), best = new Float32Array(n).fill(9), marks = [], towns = [];
   const gap = (i, p, k) => Math.hypot((lat[i] - p[0]) * RAD * EARTH, (((lon[i] - p[1] + 540) % 360) - 180) * RAD * EARTH * k), hop = (d) => Math.max(1, Math.floor(d / EVERY)); // the road can't get closer faster than it is long
   places.forEach((p, id) => { const k = Math.cos(p[0] * RAD), L = KINDS[p[2]];
-    if (!L) { const r = sizeOf(p[2]), edge = 1.3 * r + 150; for (let i = 0; i < n;) { const d = gap(i, p, k); if (d < edge) { const b = 1 - smooth(0.6 * r, edge, d); built[i] = Math.max(built[i], b); tall[i] = Math.max(tall[i], 1 + 0.35 * b * Math.log2(people(p[2]) / 250)); if (d / r < best[i] && d < r + 150) { best[i] = d / r; who[i] = id; } i++; } else i += hop(d - edge); } return; }
+    if (!L) { const r = Math.min(1500, sizeOf(p[2])), edge = r + 150; for (let i = 0; i < n;) { const d = gap(i, p, k); if (d < edge) { if (d / r < best[i]) { best[i] = d / r; who[i] = id; } i++; } else i += hop(d - edge); } return; } // a town is named near its middle
     let near = Infinity, at = 0; for (let i = 0; i < n;) { const d = gap(i, p, k); if (d < near) { near = d; at = i; } i += hop(d - Math.min(near, L.far)); } if (near > L.far) return; // the first time you come closest
     const a = Math.max(0, at - 1), b = Math.min(n - 1, at + 1), dy = lat[b] - lat[a], dx = (lon[b] - lon[a]) * k, t = clamp(((p[0] - lat[a]) * dy + (p[1] - lon[a]) * k * dx) / (dx * dx + dy * dy || 1), 0, 1), off = ((p[1] - lon[a]) * k * dy - (p[0] - lat[a]) * dx) / (Math.hypot(dx, dy) || 1) * RAD * EARTH, far = Math.abs(off) < near / 3 ? near : Math.abs(off);
     marks.push({ s: (a + t * (b - a)) * EVERY, u: (off < 0 ? -1 : 1) * (p[2] === 'P' ? L.least : Math.max(L.least, far <= 60 ? far : 60 + Math.min(20, (far - 60) * 0.04))), kind: p[2], name: p[3], near }); // what is further off stands closer, or the mist would hide it

@@ -1,5 +1,9 @@
 # Velohaze
 
+### [▶ Ride now in your browser](https://sergium-dev.github.io/velohaze/)
+
+Nothing to install, and you can try it without a bike.
+
 **A free indoor cycling app for the exercise bike you already have.** Pedal, and you ride along a road through a low-res world, with the numbers that matter on screen.
 
 ![Riding past pine trees in evening light. Pedalling speed, power and the distance left are at the top. Time, speed, slope and metres climbed are at the bottom left](docs/clear.png)

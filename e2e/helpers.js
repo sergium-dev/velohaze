@@ -1,6 +1,7 @@
 import { test as base, expect } from '@playwright/test';
-// Every test also fails if the page logs an error.
-export const test = base.extend({ page: async ({ page }, use) => { const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); }); await use(page); expect(errors, 'errors on the page').toEqual([]); } });
+// Every test also fails if the page logs an error. Firefox's own remote control (juggler) sometimes logs that it was cut short by a new page: that isn't ours
+const ours = (text) => !text.includes('chrome://juggler/');
+export const test = base.extend({ page: async ({ page }, use) => { const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && ours(m.text())) errors.push(m.text()); }); await use(page); expect(errors, 'errors on the page').toEqual([]); } });
 export { expect };
 export const state = (page) => page.evaluate(() => { const { st, bike, lab } = window.velohaze; return { s: st.s, v: st.v, flow: st.flow, level: bike?.level, power: bike?.power, cadence: bike?.cadence, writes: window.fakeBike?.writes, lab: { ...lab }, readings: window.velohaze.rec?.samples.length }; });
 // Types over what's in a number box, the way a person does. fill() adds to it instead when the tests drive an ordinary Firefox
